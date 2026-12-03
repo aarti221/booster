@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -76,8 +77,7 @@ fun SettingsHub(modifier: Modifier = Modifier, onOpenCategory: (String) -> Unit 
     val controller = LocalGlassController.current
     val config = controller?.config
     val modules = listOf(
-        SettingModule("Account & Profile", "Account & Profile", "Plan and entitlement status", Icons.Filled.Person, "OPEN"),
-        SettingModule("Redeem Coupon", "Redeem Coupon", "Enter a coupon code to claim an entitlement", Icons.Filled.Star, "OPEN"),
+        SettingModule("Account & Profile", "Account & Profile", "Plan, entitlements and coupon redemption", Icons.Filled.Person, "OPEN"),
         SettingModule("Premium", "Premium", "Rewarded access, plans and entitlement status", Icons.Filled.Star, "OPEN"),
         SettingModule("ADB & Elevated", "ADB & Elevated", "Wireless debugging, Shizuku and verified elevated session", Icons.Filled.Terminal, "OPEN"),
         SettingModule("Gyro Center", "Gyro Center", "Live sensor, sensitivity and per-game controls", Icons.Filled.ScreenRotation, "OPEN"),
@@ -98,6 +98,7 @@ fun SettingsHub(modifier: Modifier = Modifier, onOpenCategory: (String) -> Unit 
         SettingModule("Notifications", "Notifications", "Performance, thermal and session alerts", Icons.Filled.Notifications, "OPEN"),
         SettingModule("Data & Storage", "Data & Storage", "Cache, export, history and reset", Icons.Filled.Storage, "OPEN"),
         SettingModule("Advanced", "Advanced", "Capability matrix, simulation, debug telemetry", Icons.Filled.Build, "OPEN"),
+        SettingModule("Update Center", "NEXUS Update Center", "Stable, Beta and Dev release channels", Icons.Filled.SystemUpdate, "NEW"),
         SettingModule("About", "About", "Version, licences, privacy, terms, changelog", Icons.Filled.Info, "OPEN")
     )
 

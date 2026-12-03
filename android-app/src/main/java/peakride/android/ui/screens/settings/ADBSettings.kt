@@ -30,7 +30,11 @@ fun ADBElevatedSettings(modifier: Modifier = Modifier) {
                 SettingsStore.setBoolean(context, "elevated.session", checked)
             }, title = "Use Shizuku when verified", description = "PeakRide does not require Shizuku for normal operation")
             Spacer(Modifier.height(8.dp))
-            Text("Shizuku: ${if (ShizukuManager.isAvailable) "VERIFIED" else "NOT CONNECTED"}", color = if (ShizukuManager.isAvailable) PeakTokens.Color.Success else PeakTokens.Color.Warning, fontSize = 11.sp)
+            Text(
+                "Shizuku: ${when { ShizukuManager.shellReady -> "SHELL CONNECTED"; ShizukuManager.isAvailable -> "PERMISSION GRANTED · CONNECTING"; else -> "NOT CONNECTED" }}",
+                color = if (ShizukuManager.shellReady) PeakTokens.Color.Success else PeakTokens.Color.Warning,
+                fontSize = 11.sp
+            )
         }
         Spacer(Modifier.height(14.dp))
         GlassSection(title = "ADB commands", subtitle = "Copy these commands to Wireless Debugging / ADB") {

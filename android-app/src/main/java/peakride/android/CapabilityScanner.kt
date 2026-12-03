@@ -69,8 +69,24 @@ object CapabilityScanner {
         val gameModeSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val shizukuPermission = runCatching { peakride.android.shizuku.ShizukuManager.verifyService() }.getOrDefault(false)
         val shizukuShellReady = shizukuPermission && peakride.android.shizuku.ShizukuManager.shellReady
-        caps += Capability("gamemode", "Android Game Mode", if (gameModeSupported && shizukuShellReady) CapabilityState.SUPPORTED else if (gameModeSupported && shizukuPermission) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE, reason = if (shizukuShellReady) "Shizuku shell connected; OEM/game policy may still reject the command" else "Requires Android 12+ and a connected Shizuku user-service shell")
-        caps += Capability("appstandby", "Active standby bucket", if (shizukuShellReady) CapabilityState.SUPPORTED else if (shizukuPermission) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE, reason = "Requires the Shizuku user-service shell; Android/OEM may reject the operation")
+        caps += Capability(
+            "gamemode", "Android Game Mode",
+            if (!gameModeSupported) CapabilityState.UNAVAILABLE
+            else if (shizukuShellReady) CapabilityState.LIMITED
+            else if (shizukuPermission) CapabilityState.LIMITED
+            else CapabilityState.UNAVAILABLE,
+            reason = when {
+                !gameModeSupported -> "Android Game Mode controls require Android 12/API 31 or newer"
+                shizukuShellReady -> "shell connected; actual command support is verified when applied"
+                shizukuPermission -> "Shizuku permission granted; waiting for the user-service shell connection"
+                else -> "requires Shizuku permission and a connected user-service shell"
+            }
+        )
+        caps += Capability(
+            "appstandby", "Active standby bucket",
+            if (shizukuShellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE,
+            reason = if (shizukuShellReady) "shell connected; command result is checked at runtime" else "requires a connected Shizuku/ADB shell"
+        )
         // thermal (API 29+)
         val thermalCap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE
         caps += Capability("thermal", "Thermal status", thermalCap, reason = "PowerManager.getCurrentThermalStatus requires API 29+")
@@ -104,8 +120,19 @@ object CapabilityScanner {
         }.getOrNull()
         val gpuName = readGpuRenderer()
         // Shizuku/root: honest, no fake
-        val shizukuState = if (shizukuShellReady) CapabilityState.SUPPORTED else if (shizukuPermission) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
-        caps += Capability("shizuku", "Shizuku", shizukuState, reason = if (shizukuShellReady) "Permission granted and PeakRide shell binder connected" else if (shizukuPermission) "Permission granted; waiting for PeakRide user-service connection" else "Start Shizuku and authorize PeakRide")
+        val shizukuState = when {
+            shizukuShellReady -> CapabilityState.SUPPORTED
+            shizukuPermission -> CapabilityState.LIMITED
+            else -> CapabilityState.UNAVAILABLE
+        }
+        caps += Capability(
+            "shizuku", "Shizuku", shizukuState,
+            reason = when {
+                shizukuShellReady -> "permission granted and PeakRide shell service connected"
+                shizukuPermission -> "permission granted; waiting for PeakRide shell service"
+                else -> "Shizuku permission or binder unavailable"
+            }
+        )
         val rootState = runCatching { peakride.android.root.RootManager.detect() }
             .getOrDefault(CapabilityState.UNAVAILABLE)
         caps += Capability("root", "Root", rootState, reason = "optional root control backend is not implemented")

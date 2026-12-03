@@ -38,11 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import peakride.android.engine.AdaptiveEngineAdapter
-import peakride.android.CapabilityScanner
-import peakride.android.shizuku.ShizukuManager
 import peakride.android.telemetry.LiveMetrics
 import peakride.android.ui.design.PeakBackground
 import peakride.android.ui.design.PeakRideHeader
@@ -125,56 +121,6 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var launchState by remember { mutableStateOf(GlassButtonState.IDLE) }
     var launchError by remember { mutableStateOf<String?>(null) }
-    var diagnosticRunning by remember { mutableStateOf(false) }
-    var diagnosticReport by remember { mutableStateOf<String?>(null) }
-
-    fun runDeviceDiagnostic() {
-        if (diagnosticRunning) return
-        diagnosticRunning = true
-        diagnosticReport = "Inspecting hardware and elevated capabilities…"
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                var scan = runCatching { CapabilityScanner.scan(context) }.getOrNull()
-                val shizukuGranted = runCatching { ShizukuManager.verifyService() }.getOrDefault(false)
-                // User-service binding is asynchronous. Give the binder a short window to arrive.
-                repeat(8) {
-                    if (shizukuGranted && !ShizukuManager.shellReady) Thread.sleep(250)
-                }
-                val shellConnected = shizukuGranted && ShizukuManager.shellReady
-                // Re-scan after the binder callback so the report reflects the current connection.
-                scan = runCatching { CapabilityScanner.scan(context) }.getOrNull() ?: scan
-                val lines = mutableListOf<String>()
-                lines += "DEVICE: ${scan?.manufacturer ?: android.os.Build.MANUFACTURER} ${scan?.deviceModel ?: android.os.Build.MODEL}"
-                lines += "CPU: ${scan?.cpuArch ?: android.os.Build.SUPPORTED_ABIS.firstOrNull()} · ${scan?.cpuCores ?: Runtime.getRuntime().availableProcessors()} cores"
-                lines += "GPU: ${scan?.gpu ?: "Unavailable from Android graphics query"}"
-                lines += "RAM: ${scan?.ramTotalBytes?.let { String.format(Locale.ROOT, "%.1f GB", it / 1073741824.0) } ?: "Unavailable"}"
-                lines += "DISPLAY: ${scan?.displayResolution ?: "Unavailable"} · ${scan?.currentRefreshRate?.let { "${it.toInt()} Hz" } ?: "refresh unavailable"}"
-                lines += "STORAGE: ${scan?.storageTotalBytes?.let { String.format(Locale.ROOT, "%.1f GB", it / 1073741824.0) } ?: "Unavailable"}"
-                lines += "ANDROID: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
-                lines += "SHIZUKU: ${if (shizukuGranted) "permission granted" else "not connected / permission missing"}"
-                lines += "ELEVATED SHELL: ${if (shellConnected) "connected" else "waiting for Shizuku user-service binder"}"
-                scan?.capabilities?.forEach { cap -> lines += "${cap.name}: ${cap.state.name.replace('_', ' ')}${cap.reason?.let { " — $it" } ?: ""}" }
-                val activeGame = game
-                if (activeGame == null) {
-                    lines += "OPTIMIZATION: skipped — launch a game first so PeakRide can target the correct package."
-                } else if (!shellConnected) {
-                    lines += "OPTIMIZATION: skipped — Shizuku shell is not ready. Reopen Shizuku and run diagnosis again."
-                } else if ((telemetry.thermalSeverity ?: 0) >= 3) {
-                    lines += "OPTIMIZATION: blocked — device thermal status is severe; cooling takes priority."
-                } else {
-                    val pkg = activeGame.packageOrExecutable
-                    val mode = ShizukuManager.applyPerformanceOperation("gamemode.performance", pkg)
-                    val standby = ShizukuManager.applyPerformanceOperation("standby.active", pkg)
-                    lines += "GAME MODE PERFORMANCE: ${if (mode?.ok == true) "applied" else mode?.output?.ifBlank { "not supported by OEM" } ?: "unavailable"}"
-                    lines += "ACTIVE STANDBY: ${if (standby?.ok == true) "applied" else standby?.output?.ifBlank { "not supported by OEM" } ?: "unavailable"}"
-                    lines += "THERMAL GUARD: enabled; PeakRide will not raise clocks, disable throttling, or force unsafe voltage settings."
-                }
-                lines.joinToString("\n")
-            }
-            diagnosticReport = result
-            diagnosticRunning = false
-        }
-    }
 
     fun launchGame() {
         val target = game
@@ -216,25 +162,6 @@ fun HomeScreen(
                 deviceLabel = profile?.deviceModel
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-            GlassSection(title = "Device diagnosis", subtitle = "Inspect hardware, Shizuku access and safe game optimizations") {
-                GlassButton(
-                    text = if (diagnosticRunning) "INSPECTING DEVICE…" else "DIAGNOSE DEVICE + OPTIMIZE",
-                    onClick = { runDeviceDiagnostic() },
-                    state = if (diagnosticRunning) GlassButtonState.LOADING else GlassButtonState.IDLE,
-                    primary = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                diagnosticReport?.let { report ->
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = report,
-                        color = PeakTokens.Color.TextSecondary,
-                        fontSize = 10.sp,
-                        lineHeight = 15.sp
-                    )
-                }
-            }
             Spacer(modifier = Modifier.height(12.dp))
 
             val fpsText = telemetry.fps?.let { String.format(Locale.ROOT, "%.0f", it) } ?: "—"

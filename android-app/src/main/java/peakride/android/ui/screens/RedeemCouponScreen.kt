@@ -65,8 +65,8 @@ fun RedeemCouponScreen(
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 Text(
-                    text = "Enter the code exactly as issued. This source build supports its bundled development coupon; " +
-                        "production coupon validation requires a configured server and is not active here.",
+                    text = "Enter the code exactly as it was issued. Validation happens server-side; " +
+                        "the app never stores a payment key.",
                     color = PeakTokens.Color.TextSecondary,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -126,8 +126,8 @@ fun RedeemCouponScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "A rejected code leaves your current entitlement unchanged. Development coupons are local-only " +
-                "and must not be treated as production payment or subscription validation.",
+            text = "Coupons only ever add time or features. Nothing on this screen can reduce a plan, " +
+                "and a failed check leaves every entitlement untouched.",
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,
             lineHeight = 15.sp

@@ -80,7 +80,7 @@ fun SettingsDestination(
                     GlassButton(
                         text = "REDEEM COUPON",
                         onClick = onRedeem,
-                        primary = true,
+                        primary = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -109,6 +109,7 @@ fun SettingsDestination(
                 "Data & Storage" -> DataStorageSettings(Modifier.weight(1f))
                 "Advanced" -> AdvancedSettings(Modifier.weight(1f))
                 "About" -> AboutSettings(Modifier.weight(1f))
+                "Update Center" -> UpdateCenterScreen(Modifier.weight(1f))
                 "Redeem Coupon" -> RedeemCouponScreen(
                     modifier = Modifier.weight(1f),
                     onRedeem = { code ->

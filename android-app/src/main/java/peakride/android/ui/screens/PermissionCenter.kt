@@ -104,13 +104,10 @@ fun PermissionCenter(modifier: Modifier = Modifier) {
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (ShizukuManager.isAvailable) {
-                            "Shizuku granted${if (ShizukuManager.isRoot) " (root)" else " (shell)"}. " +
-                                "Real frame data is readable through a read-only diagnostic, and no " +
-                                "performance control action is enabled by Shizuku."
-                        } else {
-                            "Grant Shizuku to read real frame-time telemetry through a read-only diagnostic. " +
-                                "PeakRide works without it."
+                        text = when {
+                            ShizukuManager.shellReady -> "Shizuku permission granted and PeakRide's ${if (ShizukuManager.isRoot) "root" else "shell"} service is connected. Available operations are checked individually when run."
+                            ShizukuManager.isAvailable -> "Shizuku permission is granted, but PeakRide's shell service is still connecting. Keep Shizuku running and refresh this screen."
+                            else -> "Grant Shizuku permission, then keep the Shizuku service running. Permission and shell connection are verified separately. PeakRide works without Shizuku."
                         },
                         color = PeakTokens.Color.TextSecondary,
                         fontSize = 11.sp,

@@ -1,19 +1,17 @@
 package peakride.android.shell
 
-import android.os.Build
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Runs only inside Shizuku's user service process, with shell or root identity.
- * It has no access to app-private data and executes no command that was not
- * explicitly supplied by the catalog in the app process.
+ * Runs only inside Shizuku's user-service process, with shell or root identity.
+ * Accepts operation identifiers only; arbitrary shell text is never accepted.
  */
 class PeakShellService : IPeakShell.Stub() {
     override fun diagnostic(operation: String, argument: String): String {
         return try {
-            // Accept operation identifiers, never command text. Validate again in the privileged
-            // process because Binder is a trust boundary.
             val command = when (operation) {
+                "identity" -> arrayOf("id")
                 "gfxinfo" -> {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     arrayOf("dumpsys", "gfxinfo", argument, "framestats")
@@ -23,37 +21,37 @@ class PeakShellService : IPeakShell.Stub() {
                 "standby.active" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("am", "set-standby-bucket", argument, "active") }
                 "standby.working" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("am", "set-standby-bucket", argument, "working_set") }
                 "compile.speed-profile" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "package", "compile", "-m", "speed-profile", "-f", argument) }
-                else -> return encode(-1, "", "Unsupported diagnostic")
+                else -> return encode(-1, "", "Unsupported operation")
             }
-            val process = Runtime.getRuntime().exec(command)
-            val exited: Boolean
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                exited = process.waitFor(EXEC_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            } else {
-                // Pre-O_MR1 there is no timed wait; fail closed as a timeout.
-                exited = false
+
+            // Drain output concurrently with process wait. Waiting first can deadlock when
+            // dumpsys gfxinfo fills the pipe buffer. The worker is bounded by a timeout.
+            val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+            val output = IO.submit<String> { process.inputStream.bufferedReader().use { it.readText() } }
+            val waiter = IO.submit<Int> { process.waitFor() }
+            val exitCode = try {
+                waiter.get(EXEC_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            } catch (_: java.util.concurrent.TimeoutException) {
+                process.destroy()
+                runCatching { waiter.get(500, TimeUnit.MILLISECONDS) }
+                return encode(-1, "", "Command timed out after ${EXEC_TIMEOUT_MS}ms")
             }
-            if (!exited) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    process.destroyForcibly()
-                }
-                encode(-1, "", "Command timed out")
-            } else {
-                val out = process.inputStream.bufferedReader().use { it.readText() }
-                val err = process.errorStream.bufferedReader().use { it.readText() }
-                encode(process.exitValue(), out, err)
-            }
+            val text = runCatching { output.get(750, TimeUnit.MILLISECONDS) }
+                .getOrElse { "Output collection failed: ${it.message ?: "unknown error"}" }
+            encode(exitCode, text, "")
         } catch (t: Throwable) {
             encode(-1, "", t.message ?: "Execution failed")
         }
     }
 
-    private fun encode(exit: Int, out: String, err: String): String =
-        "$exit$SEP$out$SEP$err"
+    private fun encode(exit: Int, out: String, err: String): String = "$exit$SEP$out$SEP$err"
 
     companion object {
         const val SEP = "\u0000"
         const val EXEC_TIMEOUT_MS = 5000L
         private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+        private val IO = Executors.newCachedThreadPool { runnable ->
+            Thread(runnable, "PeakRideShellIO").apply { isDaemon = true }
+        }
     }
 }

@@ -1,0 +1,8 @@
+{
+  "channel": "dev",
+  "versionCode": 5,
+  "versionName": "1.1.6",
+  "apkUrl": "https://YOUR-HOST.example/peakride/releases/PeakRide-1.1.6.apk",
+  "sha256": "REPLACE_WITH_64_CHARACTER_LOWERCASE_SHA256",
+  "changelog": "NEXUS update: stability and gaming improvements."
+}

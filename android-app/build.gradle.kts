@@ -13,6 +13,8 @@ android {
         targetSdk = 34
         versionCode = 4
         versionName = "1.1.5"
+        val updateBaseUrl = providers.gradleProperty("PEAKRIDE_UPDATE_BASE_URL").orElse("").get()
+        buildConfigField("String", "UPDATE_BASE_URL", "\"${updateBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -37,6 +39,7 @@ android {
     buildFeatures {
         compose = true
         aidl = true
+        buildConfig = true
     }
 
     // Official pairing: Compose Compiler 1.5.15 <-> Kotlin 1.9.25 (required for the Compose runtime 1.7.x in BOM 2024.09.00).
