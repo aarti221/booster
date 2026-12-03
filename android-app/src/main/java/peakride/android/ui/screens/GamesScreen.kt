@@ -1,9 +1,5 @@
-package peakride.android.ui.screens
-
 import android.media.MediaPlayer
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -32,8 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -228,8 +222,8 @@ private fun GlassGameCard(game: GameProfile, onLaunch: () -> Unit) {
             val height = drawable.intrinsicHeight.coerceAtLeast(96)
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
                 drawable.setBounds(0, 0, width, height)
-                drawable.draw(Canvas(bitmap))
-            }.asImageBitmap()
+                drawable.draw(android.graphics.Canvas(bitmap))
+            }ImageBitmap(bitmap)
         }.getOrNull()
     }
     PeakGlassSurface(
