@@ -80,7 +80,7 @@ fun SettingsDestination(
                     GlassButton(
                         text = "REDEEM COUPON",
                         onClick = onRedeem,
-                        primary = false,
+                        primary = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)

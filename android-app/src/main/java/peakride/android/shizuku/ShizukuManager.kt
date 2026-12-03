@@ -31,10 +31,21 @@ object ShizukuManager {
     private val shellConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             shellBinder = service
+            // The binder may arrive after the first capability scan. Keep the matrix in sync.
+            synchronized(capabilityMatrix) {
+                if (isAvailable && service?.isBinderAlive == true) {
+                    capabilityMatrix["shizuku"] = CapabilityState.SUPPORTED
+                    capabilityMatrix["shizuku.shell"] = CapabilityState.SUPPORTED
+                    capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.LIMITED
+                }
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             shellBinder = null
+            synchronized(capabilityMatrix) {
+                capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
+            }
         }
     }
 
@@ -70,9 +81,10 @@ object ShizukuManager {
             capabilityMatrix.clear()
             if (isAvailable) {
                 capabilityMatrix["shizuku"] = CapabilityState.SUPPORTED
-                // The only exposed operation is a read-only frame diagnostic. No CPU, GPU,
-                // display, or thermal control is claimed merely because Shizuku is granted.
-                capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.LIMITED
+                capabilityMatrix["shizuku.shell"] = if (shellReady) CapabilityState.SUPPORTED else CapabilityState.LIMITED
+                // Permission and a connected shell are separate states. Never claim an
+                // elevated feature is ready until the user-service binder is alive.
+                capabilityMatrix["telemetry.gfxinfo"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
                 bindShell()
             } else {
                 capabilityMatrix["shizuku"] = CapabilityState.UNAVAILABLE
@@ -87,11 +99,22 @@ object ShizukuManager {
     fun requestPermission() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !Shizuku.isPreV11()) {
-                Shizuku.requestPermission(REQUEST_CODE)
+                if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                    verifyService()
+                } else {
+                    Shizuku.requestPermission(REQUEST_CODE)
+                }
             }
         } catch (t: Throwable) {
             // Shizuku not installed; remain unavailable.
         }
+    }
+
+    /** Call after the permission dialog or when the app returns from Shizuku. */
+    fun refreshConnection(): Boolean {
+        val granted = verifyService()
+        if (granted && !shellReady) bindShell()
+        return granted && shellReady
     }
 
     /** True only when the shell user service is connected and alive. */

@@ -57,6 +57,9 @@ class MainActivity : ComponentActivity() {
     private val telemetryHandler = Handler(telemetryThread.looper)
     private val sampleInProgress = AtomicBoolean(false)
     private var metricsRunning = false
+    // Bump this whenever the Activity resumes so Shizuku permission/binder changes
+    // trigger a fresh capability scan instead of leaving stale UNAVAILABLE flags.
+    private var capabilityRefreshKey by mutableIntStateOf(0)
 
     private val metricsTicker = object : Runnable {
         override fun run() {
@@ -102,6 +105,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         LiveMetrics.onShizukuChanged()
+        capabilityRefreshKey++
     }
 
     override fun onStop() {
@@ -137,7 +141,8 @@ class MainActivity : ComponentActivity() {
                         // the main thread. A failed scan leaves the dashboard usable.
                         val profile by produceState<peakride.core.capabilities.DevicePerformanceProfile?>(
                             initialValue = null,
-                            key1 = this@MainActivity
+                            key1 = this@MainActivity,
+                            key2 = capabilityRefreshKey
                         ) {
                             value = withContext(Dispatchers.Default) {
                                 runCatching { CapabilityScanner.scan(this@MainActivity) }.getOrNull()
