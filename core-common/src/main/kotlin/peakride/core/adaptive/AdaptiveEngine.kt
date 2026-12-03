@@ -18,8 +18,9 @@ object AdaptiveEngine {
         val actions = mutableListOf<String>()
         fun add(id: String, cond: Boolean) { if (cond && capabilitySupported(id)) actions.add(id) }
         // Prefer platform game-mode controls when a verified elevated backend exposes them.
-        add("gamemode", gameForeground && !thermalHot)
-        add("appstandby", gameForeground && !thermalHot)
+        val hasBottleneck = assessment.bottleneck != peakride.core.performance.Bottleneck.NO_SIGNIFICANT_BOTTLENECK
+        add("gamemode", gameForeground && !thermalHot && hasBottleneck)
+        add("appstandby", gameForeground && !thermalHot && hasBottleneck)
         when (assessment.bottleneck) {
             // IDs are capability IDs, not invented operation names. Controllers still must
             // validate and verify any selected action before applying it.
