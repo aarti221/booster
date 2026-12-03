@@ -231,7 +231,7 @@ fun BoostScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            GlassSection(title = "Apply", subtitle = "Fail-closed transaction · rollback on instability") {
+            GlassSection(title = "Apply", subtitle = "Applied safely · automatically undone if anything goes wrong") {
                 GlassButton(
                     text = when (phase) {
                         BoostPhase.RUNNING -> "RUNNING TRANSACTION…"

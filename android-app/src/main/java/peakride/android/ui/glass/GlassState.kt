@@ -41,7 +41,8 @@ val LocalGlassController = staticCompositionLocalOf<GlassController?> { null }
 fun PeakGlassProvider(controller: GlassController, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalGlassConfig provides controller.config,
-        LocalGlassController provides controller,
-        content = content
-    )
+        LocalGlassController provides controller
+    ) {
+        GlassPerformanceHost(content)
+    }
 }

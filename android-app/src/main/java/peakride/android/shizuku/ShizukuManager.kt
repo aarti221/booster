@@ -218,7 +218,13 @@ object ShizukuManager {
             val set = applyPerformanceOperation("gamemode.performance", pkg)
             val back = callDiagnostic("gamemode.get", pkg)?.output?.trim().orEmpty()
             parts += when {
-                set?.ok != true -> "Game Mode: rejected (${set?.output?.trim()?.take(60).orEmpty()})"
+                set?.ok != true -> {
+                    val why = set?.output?.trim().orEmpty()
+                    if (why.contains("not supported", ignoreCase = true))
+                        "Game Mode: this game doesn't offer Performance mode (Android only allows it for games that opt in)"
+                    else if (why.isBlank()) "Game Mode: unavailable on this device"
+                    else "Game Mode: not applied (${why.take(60)})"
+                }
                 back.contains("performance", ignoreCase = true) || Regex("\\b2\\b").containsMatchIn(back) ->
                     "Game Mode: PERFORMANCE (verified)"
                 back.isBlank() -> "Game Mode: accepted (could not read back)"

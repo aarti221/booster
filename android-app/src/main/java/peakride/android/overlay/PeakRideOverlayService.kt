@@ -36,6 +36,7 @@ class PeakRideOverlayService : Service() {
     private var expanded = false
     private var metricsContainer: LinearLayout? = null
     @Volatile private var destroyed = false
+    private var edge: EdgePanel? = null
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -45,6 +46,7 @@ class PeakRideOverlayService : Service() {
                     if (!destroyed) {
                         LiveMetrics.publish(reading)
                         if (expanded) refreshMetrics()
+                        edge?.refresh()
                     }
                 }
             }
@@ -58,12 +60,14 @@ class PeakRideOverlayService : Service() {
         startForeground(701, notification())
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         addOverlay()
+        edge = EdgePanel(this, wm, handler).also { it.show() }
         handler.post(refresh)
         isRunning = true
     }
 
     override fun onDestroy() {
         destroyed = true
+        edge?.destroy(); edge = null
         handler.removeCallbacksAndMessages(null)
         telemetryHandler.removeCallbacksAndMessages(null)
         telemetryThread.quitSafely()

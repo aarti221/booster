@@ -66,6 +66,9 @@ fun OverlaySettings(modifier: Modifier = Modifier) {
     var ram by rememberSetting("overlay.ram", true)
     var temp by rememberSetting("overlay.temp", true)
     var refresh by rememberSetting("overlay.refresh", true)
+    var edgeEnabled by rememberSetting("edge.enabled", true)
+    var edgeLeft by rememberSetting("edge.left", false)
+    var adaptive by rememberSetting("ui.adaptive", true)
     val context = LocalContext.current
     var running by remember { mutableStateOf(PeakRideOverlayService.isRunning) }
     LaunchedEffect(Unit) {
@@ -88,6 +91,15 @@ fun OverlaySettings(modifier: Modifier = Modifier) {
             } else {
                 context.stopService(Intent(context, PeakRideOverlayService::class.java))
             }
+        }
+        SettingRow("Edge Swipe Panel", "Swipe in from the screen edge during a game for boost, stats and floating apps (restart the overlay to apply)", edgeEnabled) { edgeEnabled = it }
+        SettingRow("Edge on left side", "Place the swipe handle on the left edge instead of the right", edgeLeft) {
+            edgeLeft = it
+            peakride.android.settings.SettingsStore.setString(context, "edge.side", if (it) "left" else "right")
+        }
+        SettingRow("Adaptive smoothness", "Lower visual effects automatically when this phone drops frames", adaptive) {
+            adaptive = it
+            peakride.android.ui.glass.GlassPerformance.adaptiveEnabled = it
         }
         SettingRow("Gaming Overlay", "Lightweight HUD during gameplay", overlay) { overlay = it }
         SettingRow("FPS", "Show frame rate", fps) { fps = it }
