@@ -87,6 +87,12 @@ class AndroidGameDetector(private val context: Context) : GameDetector {
         return GameProfile(name = gameName(pkg), packageOrExecutable = pkg)
     }
 
+    /** Resolve a package discovered by the Shizuku activity query without requiring Usage Access. */
+    fun profileForPackage(pkg: String?): GameProfile? {
+        if (pkg.isNullOrBlank() || pkg == context.packageName || !Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+").matches(pkg)) return null
+        return if (isGame(pkg)) GameProfile(name = gameName(pkg), packageOrExecutable = pkg) else null
+    }
+
     override fun installedGames(): List<GameProfile> {
         val apps = try {
             @Suppress("DEPRECATION")

@@ -22,6 +22,10 @@ class PeakShellService : IPeakShell.Stub() {
                     require(argument.isEmpty()) { "Unexpected argument" }
                     arrayOf("cat", "/proc/stat")
                 }
+                "foreground" -> {
+                    require(argument.isEmpty()) { "Unexpected argument" }
+                    arrayOf("dumpsys", "activity", "activities")
+                }
                 "gamemode.performance" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", "performance", argument) }
                 "gamemode.standard" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", "standard", argument) }
                 "standby.active" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("am", "set-standby-bucket", argument, "active") }

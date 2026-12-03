@@ -116,6 +116,7 @@ object AndroidTelemetryCollector {
     private var previousCpu: Pair<Long, Long>? = null
 
     /** Uses shell-readable /proc/stat via Shizuku when available, then app-readable procfs. */
+    @Synchronized
     private fun readCpuUtil(): Double? {
         val stat = try {
             val shell = peakride.android.shizuku.ShizukuManager.readCpuStat()
@@ -124,8 +125,11 @@ object AndroidTelemetryCollector {
         val first = stat.lineSequence().firstOrNull { it.startsWith("cpu ") } ?: return null
         val values = first.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
         if (values.size < 4) return null
+        // Linux guest/guest_nice are already included in user/nice; exclude them from total.
+        val base = values.take(8).sum()
+        val guest = (values.getOrNull(8) ?: 0L) + (values.getOrNull(9) ?: 0L)
+        val total = (base - guest).coerceAtLeast(0L)
         val idle = values[3] + (values.getOrNull(4) ?: 0L)
-        val total = values.take(8).sum()
         val previous = previousCpu
         previousCpu = total to idle
         if (previous == null || total <= previous.first || idle < previous.second) return null
@@ -153,7 +157,11 @@ object LiveMetrics {
         val app = context.applicationContext
         if (detector == null) detector = peakride.android.gamedetection.AndroidGameDetector(app)
         // Returns null when Usage Access is not granted or the foreground app is not a game.
+        // Usage Access is preferred. If it is absent, the Shizuku shell can read the
+        // resumed activity using a fixed read-only dumpsys query, then we validate the
+        // package against the installed-game detector before collecting game frame stats.
         val game = detector?.currentForegroundGame()
+            ?: detector?.profileForPackage(peakride.android.shizuku.ShizukuManager.readForegroundPackage())
         return Reading(AndroidTelemetryCollector.snapshot(app, game?.packageOrExecutable), game)
     }
 

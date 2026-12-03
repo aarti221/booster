@@ -147,6 +147,23 @@ object ShizukuManager {
     }
 
 
+    /** Read the currently resumed Android activity through a fixed, read-only dumpsys query. */
+    fun readForegroundPackage(): String? {
+        val binder = shellBinder
+        if (!isAvailable || binder == null || !binder.isBinderAlive) return null
+        return try {
+            val raw = IPeakShell.Stub.asInterface(binder).diagnostic("foreground", "")
+            val parts = raw.split(PeakShellService.SEP, limit = 3)
+            if ((parts.firstOrNull()?.toIntOrNull() ?: -1) != 0) return null
+            val output = parts.getOrNull(1).orEmpty()
+            val patterns = listOf(
+                Regex("(?:mResumedActivity|topResumedActivity|ResumedActivity)[^\\n]*?\\b([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)/"),
+                Regex("ActivityRecord\\{[^}]*?\\b([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)/")
+            )
+            patterns.firstNotNullOfOrNull { pattern -> pattern.find(output)?.groupValues?.getOrNull(1) }
+        } catch (_: Throwable) { null }
+    }
+
     /** Read the aggregate CPU counters through Shizuku shell; null if unavailable. */
     fun readCpuStat(): ShellResult? {
         val binder = shellBinder
@@ -156,6 +173,32 @@ object ShizukuManager {
             val parts = raw.split(PeakShellService.SEP, limit = 3)
             ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrNull(1) ?: "", parts.getOrNull(2) ?: "")
         } catch (_: Throwable) { null }
+    }
+
+    /** Small read-only command vocabulary for PeakRide's embedded terminal. Never accepts shell syntax. */
+    fun executeTerminalCommand(input: String): String {
+        val parts = input.trim().split(Regex("\\s+"))
+        return when (parts.firstOrNull()?.lowercase()) {
+            "", "help" -> "Available commands:\nhelp\nstatus\ninspect\ncpu\nforeground\ngfxinfo <package.name>\n\nOnly PeakRide-allowlisted read-only diagnostics are accepted."
+            "status" -> "Shizuku permission: ${if (isAvailable) "GRANTED" else "NOT GRANTED"}\nShell service: ${if (shellReady) "CONNECTED" else "NOT CONNECTED"}\nIdentity: ${if (isRoot) "root" else if (isAvailable) "shell (UID 2000)" else "app"}"
+            "inspect" -> "MODEL: ${Build.MANUFACTURER} ${Build.MODEL}\nDEVICE: ${Build.DEVICE}\nANDROID: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nABI: ${Build.SUPPORTED_ABIS.joinToString()}\nCPU CORES: ${Runtime.getRuntime().availableProcessors()}\nSHIZUKU: ${if (shellReady) "READY" else "UNAVAILABLE"}"
+            "cpu" -> {
+                val result = readCpuStat()
+                if (result == null) "ERROR: Shizuku shell is not connected."
+                else if (!result.ok) "ERROR: ${result.stderr.ifBlank { "Cannot read /proc/stat" }}"
+                else result.stdout.lineSequence().firstOrNull { it.startsWith("cpu ") } ?: "ERROR: /proc/stat returned no aggregate CPU row."
+            }
+            "foreground" -> readForegroundPackage()?.let { "Foreground package: $it" } ?: "No foreground package returned. Check Shizuku shell connection."
+            "gfxinfo" -> {
+                val pkg = parts.getOrNull(1)
+                if (pkg == null || !Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(pkg)) "Usage: gfxinfo com.example.game"
+                else readFrameStats(pkg)?.let { result ->
+                    if (result.ok) "${result.stdout.take(7000)}${if (result.stdout.length > 7000) "\n… output truncated …" else ""}"
+                    else "ERROR: ${result.stderr.ifBlank { "gfxinfo failed (exit ${result.exitCode})" }}"
+                } ?: "ERROR: Shizuku shell unavailable."
+            }
+            else -> "Unknown command. Type 'help'. Raw shell commands are disabled for device safety."
+        }
     }
 
     /** Execute one PeakRide-owned, parameterized performance operation. No arbitrary shell input. */
