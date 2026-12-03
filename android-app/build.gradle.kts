@@ -25,8 +25,8 @@ android {
         applicationId = "peakride.peakride"
         minSdk = 23
         targetSdk = 34
-        versionCode = 10
-        versionName = "2.3.1"
+        versionCode = 11
+        versionName = "2.3.2"
         buildConfigField("String", "UPDATE_BASE_URL", "\"$peakRideUpdateBaseUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
