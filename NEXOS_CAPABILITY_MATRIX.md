@@ -1,32 +1,24 @@
-# NEXOS Capability Matrix (Source-Audit Baseline)
+# NEXOS Capability Matrix
 
-Statuses below describe source support, not a verified result on the Realme GT 6T. Runtime state must be detected on-device.
+States used by the shared model: `FULL`, `LIMITED`, `UNSUPPORTED`, `PERMISSION_REQUIRED`, `TEMPORARILY_UNAVAILABLE`, `ERROR`.
 
-| Capability | Source baseline | Limitation / verification needed |
+| Capability | Detection / evidence | Current honest limitation |
 |---|---|---|
-| Overlay permission | Implemented reader/service | Verify special access and window creation per API/OEM |
-| Accessibility service | Declared and implemented | User must enable it; not a universal injection backend |
-| Shizuku | Implemented manager/provider/service | Service + permission + binder + shell service must all verify |
-| Root | Detection hook exists | Root operations are optional and not a stock-device feature |
-| Usage Access | Implemented reader | Required for UsageStats foreground detection |
-| Keyboard detection | Partial settings/device references | Full device observer and diagnostics needed |
-| Mouse detection | Partial settings/device references | Full pointer/button/axis diagnostics needed |
-| Gamepad detection | Partial references | Full device-specific capability model needed |
-| Touch injection | No complete runtime found | Must be separately proven for each backend; overlay permission is insufficient |
-| CPU telemetry | Existing collector | Source and process/system scope must be shown |
-| GPU telemetry | Best-effort source | Often unavailable; never infer utilization from GPU name/frequency |
-| FPS/frame time | Best-effort shell/SurfaceFlinger collectors | Not guaranteed to expose game-internal frames; may return unavailable |
-| Thermal | Android thermal adapter and shared engine | Sensor/thermal headroom differs by device |
-| Battery | Battery adapter/collector | Session drain requires timestamped samples |
-| Network | Network probe/shared engine | Endpoint, route and local-vs-internet latency must be explicit |
-| Recording | Not found | MediaProjection implementation required |
-| Internal audio capture | Not found | Android capture policy and user consent apply |
-| DND access | Not found as complete feature | Notification Policy Access required |
-| Notification access | Notifications permission reader exists | Notification listener access is distinct and not implemented as such |
-| PiP | Not found | App-specific PiP support only |
-| Floating app windows | Existing app overlay only | Not equivalent to arbitrary third-party app windows |
-| Refresh modes | Supported rates detected | Detection does not establish control over another app's refresh rate |
+| Overlay | `Settings.canDrawOverlays` | OEM restrictions may still affect runtime window behavior |
+| Accessibility | Enabled-service secure setting | Service currently observes window changes; no universal touch injection |
+| Shizuku | Binder/service verification | Not root; each operation must be independently authorized |
+| Root | Existing root detector | Root backend operations remain limited/unverified |
+| Keyboard/mouse/controller | Physical `InputDevice` enumeration and axis ranges | Detection is not cross-app remapping/injection |
+| CPU telemetry | Existing collector and `/proc/stat` source check | Per-core frequency access varies by device |
+| GPU utilization | No portable public API | Unavailable unless verified vendor/privileged provider exists |
+| FPS/frame time | Existing frame-stat collector where accessible | No universal public cross-app source; null when unavailable |
+| Thermal | `PowerManager` API on API 29+ | Sensor details vary by OEM |
+| Battery | `BatteryManager` / battery broadcasts | Drain requires time-series samples |
+| Network | Connectivity service and explicit endpoint probes | Gateway latency differs from internet endpoint latency |
+| MediaProjection | API presence | Fresh user consent required; not equivalent to active capture |
+| Internal audio | API 29+ playback capture support | Projection consent and source-app policy required |
+| DND | Notification policy access query | Special access required |
+| Notification listener | Enabled-listener setting | Not enabled by default |
+| PiP | OS feature query | App/window-specific PiP implementation still required |
 
-## State-model migration
-
-The existing shared `CapabilityState` has `SUPPORTED`, `LIMITED`, `UNAVAILABLE`, `REQUIRE_SHIZUKU`, `REQUIRE_ROOT`, `REQUIRES_PERMISSION`, `DEVICE_SPECIFIC`, `OEM_SPECIFIC`, `FAILED`, and other values. The NEXOS UI contract requires `FULL`, `LIMITED`, `UNSUPPORTED`, `PERMISSION_REQUIRED`, `TEMPORARILY_UNAVAILABLE`, and `ERROR`. Implement an explicit adapter/migration; do not rename enum values in place until all stored/serialized uses and tests are reviewed.
+Capability inspection is not a certification of the Realme GT 6T; that device has not been physically tested in this environment.

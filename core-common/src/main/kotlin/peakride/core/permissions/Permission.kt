@@ -5,7 +5,7 @@ enum class PermissionState { GRANTED, DENIED, RESTRICTED, NOT_REQUESTED, UNAVAIL
 
 data class PermissionInfo(
     val id: String, val title: String, val whyNeeded: String, val state: PermissionState,
-    val whatHappensIfDenied: String = "Feature limited; Nexos continues."
+    val whatHappensIfDenied: String = "Feature limited; PeakRide continues."
 )
 
 /** Platform backends verify actual state; safe features continue regardless. */

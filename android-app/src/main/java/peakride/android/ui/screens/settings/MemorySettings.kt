@@ -54,10 +54,14 @@ fun MemorySettings(modifier: Modifier = Modifier) {
     var pressureMon by rememberSetting("memory.pressureMon", true)
     var bgMgmt by rememberSetting("memory.bgMgmt", true)
     var gamePriority by rememberSetting("memory.gamePriority", true)
+    var autoClean by rememberSetting("memory.autoClean", true)
+    val last = peakride.android.engine.RamCleaner.last.value
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         GlassPreferenceNotice(
-            text = "Nexos does not perform RAM \"boosting\" or zRAM adjustments. Values in Diagnostics are measured; these switches store a preference only."
+            text = "Auto-clean stops background apps through Android's own API (no Shizuku needed). Foreground services such as music are left running. " +
+                (last?.let { "Last clean: ${it.packagesSignalled} apps signalled, measured change ${it.freedBytes / 1_048_576} MB available RAM." } ?: "Nothing cleaned yet this session.")
         )
+        SettingRow("Auto-clean RAM for games", "On game start, and again when RAM use passes 80%", autoClean) { autoClean = it }
         SettingRow("Adaptive Memory Management", "Physical RAM vs zRAM vs storage", adaptiveMem) { adaptiveMem = it }
         SettingRow("Memory Pressure Monitoring", "Reclaim only when useful", pressureMon) { pressureMon = it }
         SettingRow("Background Workload Management", "Protect important services", bgMgmt) { bgMgmt = it }

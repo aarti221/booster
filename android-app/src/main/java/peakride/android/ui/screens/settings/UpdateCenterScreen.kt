@@ -105,7 +105,7 @@ fun UpdateCenterScreen(modifier: Modifier = Modifier) {
 private fun fetchRelease(channel: String): Result<ReleaseInfo> = runCatching {
     require(channel in setOf("stable", "beta", "dev"))
     val base = BuildConfig.UPDATE_BASE_URL.trimEnd('/')
-    require(base.startsWith("https://") && !base.contains("YOUR-DOMAIN")) { "Configure NEXOS_UPDATE_BASE_URL in gradle.properties" }
+    require(base.startsWith("https://") && !base.contains("YOUR-DOMAIN")) { "Configure Nexos_UPDATE_BASE_URL in gradle.properties" }
     val connection = (URL("$base/$channel.json").openConnection() as HttpURLConnection).apply {
         connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
     }

@@ -102,7 +102,7 @@ fun GlassConfig.resolve(spec: GlassSpec? = null): ResolvedGlass {
         cornerRadius = (spec?.cornerRadius ?: cornerRadius).coerceIn(0f, 40f),
         border = (spec?.border ?: border).coerceIn(0f, 1f),
         shadow = (spec?.shadow ?: shadow).coerceIn(0f, 1f),
-        quality = GlassPerformance.clamp(spec?.quality ?: quality),
+        quality = spec?.quality ?: quality,
         reducedMotion = reducedMotion
     )
 }

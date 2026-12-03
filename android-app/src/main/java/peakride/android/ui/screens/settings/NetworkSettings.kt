@@ -1,74 +1,109 @@
 package peakride.android.ui.screens.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import peakride.android.ui.tokens.PeakTokens
-import peakride.android.ui.tokens.PeakTokens.Color
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import peakride.android.settings.rememberSetting
+import peakride.android.telemetry.NetworkDiagnosticReport
+import peakride.android.telemetry.NetworkProbe
+import peakride.android.ui.glass.GlassDepth
+import peakride.android.ui.glass.GlassSection
+import peakride.android.ui.glass.GlassSpec
+import peakride.android.ui.glass.PeakGlassSurface
+import peakride.android.ui.tokens.PeakTokens
+import peakride.android.ui.tokens.PeakTokens.Color
+import java.util.Locale
 
 @Composable
 fun NetworkSettings(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var monitoring by rememberSetting("network.monitoring", true)
     var alerts by rememberSetting("network.alerts", true)
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    var running by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf<List<NetworkDiagnosticReport>>(emptyList()) }
+    val connType = remember(context) { NetworkProbe.connectionType(context) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
         GlassPreferenceNotice(
-            text = "Ping/jitter/loss are measured from a real lightweight internet probe. Game-server ping can differ. Alerts are local preference controls."
+            text = "Ping/jitter/loss are measured from real TCP probes to 1.1.1.1:443. Game-server ping can differ. Nexos does not claim to lower ISP latency."
         )
-        SettingRow("Network Monitoring", "Ping, jitter, packet loss, stability", monitoring) { monitoring = it }
-        SettingRow("Gaming Network Alerts", "Ping spike / loss alerts", alerts) { alerts = it }
+        Text("Active Transport: $connType", color = Color.AccentPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        GlassSettingToggle("Network Monitoring", "Ping, jitter, packet loss, stability", monitoring) { monitoring = it }
+        GlassSettingToggle("Gaming Network Alerts", "Ping spike / loss alerts", alerts) { alerts = it }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = {
+                if (running) return@Button
+                running = true
+                scope.launch {
+                    val report = withContext(Dispatchers.IO) { NetworkProbe.runDiagnosticBurst(context, 5) }
+                    history = (listOf(report) + history).take(8)
+                    running = false
+                }
+            },
+            enabled = !running,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (running) "PROBING 1.1.1.1:443..." else "RUN LIVE DIAGNOSTIC (5 PROBES)")
+        }
+        Spacer(Modifier.height(12.dp))
+        GlassSection(title = "Diagnostic History", subtitle = "Real probe results") {
+            if (history.isEmpty()) {
+                Text("Run a diagnostic to measure latency, jitter, p95 and packet loss.", color = Color.TextSecondary, fontSize = 12.sp)
+            } else {
+                history.forEach { r ->
+                    val s = r.internetSummary
+                    val avg = s.averageLatencyMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "Unavailable"
+                    val jit = s.jitterMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "Unavailable"
+                    val p95 = s.p95LatencyMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "Unavailable"
+                    val loss = s.packetLossPercent?.let { String.format(Locale.US, "%.0f%%", it) } ?: "Unavailable"
+                    PeakGlassSurface(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        spec = GlassSpec(depth = GlassDepth.RAISED, glow = 0.08f, cornerRadius = 14f),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Column {
+                            Text("${r.connectionType} · ${r.endpoint}", color = Color.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Avg: $avg · Jitter: $jit · p95: $p95 · Loss: $loss", color = Color.TextSecondary, fontSize = 11.sp)
+                            Text("Traffic: RX ${r.totalRxBytes / (1024 * 1024)} MB · TX ${r.totalTxBytes / (1024 * 1024)} MB", color = Color.TextMuted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(PeakTokens.Spacing.Lg))
         Text("Distinguishes network lag from rendering/CPU/GPU/thermal stutter.", style = MaterialTheme.typography.bodySmall.copy(color = Color.TextSecondary))
     }
-}
-
-@Composable
-private fun SettingRow(title: String, desc: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    GlassSettingToggle(
-        title = title,
-        description = desc,
-        checked = checked,
-        onCheckedChange = onChecked
-    )
 }

@@ -130,7 +130,7 @@ fun OnboardingScreen(
                     )
                 }
                 GlassButton(
-                    text = if (step == 4) "ENTER NEXOS" else "CONTINUE",
+                    text = if (step == 4) "ENTER Nexos" else "CONTINUE",
                     onClick = {
                         if (step == 4) onComplete() else step += 1
                     },
@@ -404,7 +404,7 @@ private fun StepReady() {
     PeakCore(
         active = true,
         value = "READY",
-        label = "NEXOS",
+        label = "Nexos",
         sublabel = "Telemetry starts when a game is detected",
         coreSize = 168.dp,
         quality = EffectQuality.MEDIUM,

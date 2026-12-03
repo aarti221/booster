@@ -92,11 +92,8 @@ object CapabilityScanner {
         }
         if (rates.isEmpty()) @Suppress("DEPRECATION") rates.add(display.refreshRate)
         val current = @Suppress("DEPRECATION") display.refreshRate
-        val refreshControl = peakride.android.shizuku.ShizukuManager.shellReady && rates.size > 1
-        caps += Capability("display.refresh", "Refresh-rate selection",
-            if (refreshControl) CapabilityState.SUPPORTED else CapabilityState.LIMITED,
-            reason = if (refreshControl) "System refresh-rate floor can be set through the verified Shizuku shell; the result is read back after applying"
-            else "Supported modes are detected. Connect Shizuku to set the refresh rate; without it Android decides per app")
+        caps += Capability("display.refresh", "Refresh-rate selection", CapabilityState.LIMITED,
+            reason = "Supported modes are detected, but this app cannot verify control of another app's display mode")
         // RAM
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memInfo = ActivityManager.MemoryInfo(); am.getMemoryInfo(memInfo)

@@ -7,7 +7,7 @@ import javax.swing.*
 import kotlin.math.roundToInt
 
 /** Standalone Windows Game Command Center UI; intentionally uses only JDK/Swing. */
-class WindowsDashboard : JFrame("Nexos — Game Command Center") {
+class WindowsDashboard : JFrame("PeakRide — Game Command Center") {
     private val cpu = JLabel("18%")
     private val gpu = JLabel("32%")
     private val ram = JLabel("46%")
@@ -37,7 +37,7 @@ class WindowsDashboard : JFrame("Nexos — Game Command Center") {
     private fun sidebar(): JPanel = JPanel().apply {
         preferredSize = Dimension(210, 0); background = Color(0x0D0F16); layout = BoxLayout(this, BoxLayout.Y_AXIS)
         border = BorderFactory.createEmptyBorder(20, 14, 20, 14)
-        add(label("P  NEXOS", 24, Color(0xF6C15A))); add(Box.createVerticalStrut(6)); add(label("GAME BOOSTER & PERFORMANCE", 9, Color(0x777B8A)))
+        add(label("P  PEAKRIDE", 24, Color(0xF6C15A))); add(Box.createVerticalStrut(6)); add(label("GAME BOOSTER & PERFORMANCE", 9, Color(0x777B8A)))
         add(Box.createVerticalStrut(28))
         listOf("⌂  Home", "🎮  Game Library", "ϟ  Performance", "◉  Game Turbo", "⚙  Tweaks", "☷  Settings").forEachIndexed { i, t ->
             val b = JButton(t).apply { alignmentX = Component.LEFT_ALIGNMENT; maximumSize = Dimension(Int.MAX_VALUE, 44); horizontalAlignment = SwingConstants.LEFT; foreground = if(i==0) Color(0xF6C15A) else Color(0xD5D8E2); background = if(i==0) Color(0x171A24) else Color(0x0D0F16); border = BorderFactory.createEmptyBorder(10,12,10,8); focusPainted=false }

@@ -51,9 +51,10 @@ fun VisualLab(modifier: Modifier = Modifier) {
     var glassType by rememberSetting("visuallab.glassType", "Liquid")
     var blur by rememberSetting("visuallab.blur", 0.6f)
     var opacity by rememberSetting("visuallab.opacity", 0.85f)
+    val glassOptions = listOf("Liquid", "Frost", "Graphite")
 
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        Text("NEXOS VISUAL LAB", style = MaterialTheme.typography.headlineSmall.copy(
+        Text("Nexos VISUAL LAB", style = MaterialTheme.typography.headlineSmall.copy(
             fontSize = PeakTokens.Type.Headline, color = Color.AccentPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
         ))
         Spacer(modifier = Modifier.height(PeakTokens.Spacing.Sm))
@@ -63,7 +64,7 @@ fun VisualLab(modifier: Modifier = Modifier) {
         Text("GLASS", style = MaterialTheme.typography.bodySmall.copy(color = Color.TextMuted))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
             Text(text = glassType, style = MaterialTheme.typography.bodyMedium.copy(color = Color.TextPrimary))
-            Button(onClick = { /* cycle */ }) { Text(text = "Cycle") }
+            Button(onClick = { glassType = glassOptions[(glassOptions.indexOf(glassType).coerceAtLeast(-1) + 1) % glassOptions.size] }) { Text(text = "Cycle") }
         }
         Slider(value = blur, onValueChange = { blur = it }, valueRange = 0f..1f)
         Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 0f..1f)

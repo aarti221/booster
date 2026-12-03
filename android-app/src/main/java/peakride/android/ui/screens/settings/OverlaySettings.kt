@@ -66,9 +66,6 @@ fun OverlaySettings(modifier: Modifier = Modifier) {
     var ram by rememberSetting("overlay.ram", true)
     var temp by rememberSetting("overlay.temp", true)
     var refresh by rememberSetting("overlay.refresh", true)
-    var edgeEnabled by rememberSetting("edge.enabled", true)
-    var edgeLeft by rememberSetting("edge.left", false)
-    var adaptive by rememberSetting("ui.adaptive", true)
     val context = LocalContext.current
     var running by remember { mutableStateOf(PeakRideOverlayService.isRunning) }
     LaunchedEffect(Unit) {
@@ -92,15 +89,6 @@ fun OverlaySettings(modifier: Modifier = Modifier) {
                 context.stopService(Intent(context, PeakRideOverlayService::class.java))
             }
         }
-        SettingRow("Edge Swipe Panel", "Swipe in from the screen edge during a game for boost, stats and floating apps (restart the overlay to apply)", edgeEnabled) { edgeEnabled = it }
-        SettingRow("Edge on left side", "Place the swipe handle on the left edge instead of the right", edgeLeft) {
-            edgeLeft = it
-            peakride.android.settings.SettingsStore.setString(context, "edge.side", if (it) "left" else "right")
-        }
-        SettingRow("Adaptive smoothness", "Lower visual effects automatically when this phone drops frames", adaptive) {
-            adaptive = it
-            peakride.android.ui.glass.GlassPerformance.adaptiveEnabled = it
-        }
         SettingRow("Gaming Overlay", "Lightweight HUD during gameplay", overlay) { overlay = it }
         SettingRow("FPS", "Show frame rate", fps) { fps = it }
         SettingRow("Frame Time", "Show per-frame ms", frametime) { frametime = it }
@@ -109,6 +97,29 @@ fun OverlaySettings(modifier: Modifier = Modifier) {
         SettingRow("RAM", "Show RAM pressure", ram) { ram = it }
         SettingRow("Temperature", "Show battery temperature", temp) { temp = it }
         SettingRow("Refresh rate", "Show display refresh rate", refresh) { refresh = it }
+        var compactHud by rememberSetting("overlay.compactHud", false)
+        var haptic by rememberSetting("overlay.haptic", true)
+        var autoStop by rememberSetting("overlay.autoStopOnExit", true)
+        var edge by remember { mutableStateOf(peakride.android.settings.SettingsStore.getString(context, "overlay.panelEdge", "RIGHT")) }
+        var refreshMs by remember { mutableStateOf(peakride.android.settings.SettingsStore.getString(context, "overlay.refreshMs", "1000")) }
+        SettingRow("Compact HUD Strip", "Show mini telemetry strip when panel is collapsed", compactHud) { compactHud = it }
+        SettingRow("Haptic Feedback", "Vibrate on swipe-in / swipe-out gestures", haptic) { haptic = it }
+        SettingRow("Auto-stop on Game Exit", "Close overlay automatically when game exits", autoStop) { autoStop = it }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.material3.OutlinedButton(onClick = {
+                edge = if (edge == "RIGHT") "LEFT" else "RIGHT"
+                peakride.android.settings.SettingsStore.setString(context, "overlay.panelEdge", edge)
+            }, modifier = Modifier.weight(1f)) {
+                Text("Dock: $edge", fontSize = 11.sp)
+            }
+            androidx.compose.material3.OutlinedButton(onClick = {
+                refreshMs = when (refreshMs) { "500" -> "1000"; "1000" -> "2000"; else -> "500" }
+                peakride.android.settings.SettingsStore.setString(context, "overlay.refreshMs", refreshMs)
+            }, modifier = Modifier.weight(1f)) {
+                Text("Rate: ${refreshMs}ms", fontSize = 11.sp)
+            }
+        }
         Spacer(modifier = Modifier.height(PeakTokens.Spacing.Lg))
         Text("Drag the Game Space handle to reposition it. Tap the handle to expand or collapse the live HUD.", style = MaterialTheme.typography.bodySmall.copy(color = Color.TextSecondary))
     }

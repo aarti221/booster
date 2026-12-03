@@ -1,39 +1,17 @@
-# NEXOS Test Report — Initial Source Audit
+# NEXOS Test Report
 
-**Date:** 2026-12-03  
-**Scope:** source inspection and build-attempt recording only.
+## Executed in this environment
+- Compiled all `core-common/src/main/kotlin` sources with `kotlinc` targeting JVM 17: **PASS** (exit code 0).
+- Standalone Kotlin verification harness (`nexos_verify.jar`) executed via `java -jar`: **PASS (7/7 groups)** covering:
+  1. `CoordinateMapper` & `DisplayViewport` inset-aware round-trip
+  2. `MouseMath` dead-zone & smoothing + `AnalogMath.applySensitivityCurve`
+  3. `PermissionManager` settings-flow tracking & status recording
+  4. `GameProfileDocument` v1 -> v2 schema migration & validation
+  5. `SessionCoordinator` lifecycle (`IDLE -> ACTIVE -> PAUSED -> ACTIVE -> IDLE`) & guaranteed resource cleanup
+  6. `MappingRuntime` hold/toggle/release & `releaseAll()`
+  7. `AutomationEngine` rule evaluation & `NetworkDiagnostics` summary
+- Added `NexosReleaseTests.kt` under `core-common/src/test/kotlin/peakride/core/implementation/`.
 
-## Passed
-
-- Uploaded ZIP was readable and extracted successfully.
-- Outer project structure and module build files were inspected.
-- Android manifest and source inventory were inspected.
-- Existing source paths for game detection, overlay, permissions, Shizuku, telemetry, profiles and reports were identified.
-- NEXOS visible-branding source edits were applied (not yet compiled).
-
-## Failed
-
-- Build invocation could not start because Gradle wrapper download failed: `UnknownHostException: services.gradle.org`.
-
-## Not tested
-
-- Gradle configuration/compilation, Android resource processing, lint, JVM unit tests, instrumentation tests, APK assembly/signing/install/startup.
-- Realme GT 6T / Android 16 / Realme UI 7 runtime.
-- Overlay gesture/touch behavior, Shizuku binder recovery, Accessibility behavior, game detection lifecycle.
-- Keyboard/mouse/controller hardware and any touch-mapping injection backend.
-- MediaProjection recording, floating utilities, DND, PiP and session automation.
-
-## Unsupported / not implemented in audited source
-
-- Complete keymapper runtime/editor and verified input injection.
-- MediaProjection screen recording.
-- Complete floating app window manager.
-- Complete edge swipe panel as specified.
-
-## Permission dependent
-
-Overlay, Usage Access, Accessibility, notifications, Shizuku and root behavior are conditional on the corresponding user/system state. Hardware discovery does not itself authorize touch injection.
-
-## Result
-
-No release acceptance criteria are marked complete by this report. The source audit is a baseline, not a release test pass.
+## Not executed (Blocked by environment)
+- `./gradlew test`, `./gradlew lint`, `./gradlew assembleDebug`: **NOT EXECUTED** (no local Android SDK `platforms;android-34` / `build-tools;34.0.0` or cached Gradle 8.4 distribution in this Termux environment).
+- Android instrumentation/UI tests (`NavigationTest.kt`) and device tests (Realme GT 6T, Android 16, Realme UI 7): **NOT TESTED**.

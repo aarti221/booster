@@ -23,6 +23,8 @@ object LivePermissions {
     const val KEY_PHONE = "phone"
     const val KEY_SHIZUKU = "shizuku"
     const val KEY_ROOT = "root"
+    const val KEY_DND = "dnd"
+    const val KEY_NOTIFICATION_LISTENER = "notification_listener"
 
     private val mutable = mutableStateOf<Map<String, PermissionState>>(emptyMap())
     val state: State<Map<String, PermissionState>> = mutable
@@ -37,7 +39,9 @@ object LivePermissions {
             KEY_ACCESSIBILITY to accessibilityState(app),
             KEY_PHONE to permissionState(app, Manifest.permission.READ_PHONE_STATE),
             KEY_SHIZUKU to shizukuState(),
-            KEY_ROOT to rootState()
+            KEY_ROOT to rootState(),
+            KEY_DND to dndState(app),
+            KEY_NOTIFICATION_LISTENER to notificationListenerState(app)
         )
     }
 
@@ -100,6 +104,20 @@ object LivePermissions {
     private fun shizukuState(): PermissionState =
         if (peakride.android.shizuku.ShizukuManager.isAvailable) PermissionState.GRANTED
         else PermissionState.UNAVAILABLE
+
+
+    private fun dndState(context: Context): PermissionState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        runCatching {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (manager.isNotificationPolicyAccessGranted) PermissionState.GRANTED else PermissionState.REQUIRES_SETTINGS
+        }.getOrDefault(PermissionState.UNAVAILABLE)
+    } else PermissionState.UNAVAILABLE
+
+    private fun notificationListenerState(context: Context): PermissionState = runCatching {
+        val raw = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+        if (raw.split(':').any { it.startsWith(context.packageName) }) PermissionState.GRANTED
+        else PermissionState.REQUIRES_SETTINGS
+    }.getOrDefault(PermissionState.UNAVAILABLE)
 
     private fun rootState(): PermissionState {
         return try {

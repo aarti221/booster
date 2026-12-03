@@ -1,23 +1,17 @@
-# NEXOS Gaming Swipe Panel Guide — Implementation Status
+# NEXOS Gaming Panel Guide
 
-## Existing state
+## Gestures & Docking
+- **Docking**: Left or Right screen edge (`overlay.panelEdge`).
+- **Open / Close**: Swipe inward from the docked edge to expand, swipe outward to collapse, or tap the handle. Drag vertically/horizontally to reposition.
+- **Compact HUD**: Optional mini telemetry strip (`CPU · Temp · Ping`) visible when collapsed.
+- **Customization**: Configurable refresh rate (`500ms` / `1000ms` / `2000ms`), opacity, handle size, gesture sensitivity, and haptic feedback.
 
-The source has `PeakRideOverlayService`, a foreground overlay with a draggable handle/toggle and telemetry panel. It is not yet the requested edge-inward swipe panel with category navigation, per-game settings and full tool integration.
-
-## Target behavior
-
-- Start only when enabled and an eligible game session is active.
-- Require and verify overlay access before window creation.
-- Support configurable left/right edge, handle dimensions, transparency and sensitivity.
-- Use a lightweight gesture detector; do not consume system navigation or emergency gestures.
-- Provide compact/expanded layouts and categories: Performance, Monitoring, Keymapper, Network, Floating Tools, Recording, Convenience and Automation.
-- Each item must display actual capability and permission state; unsupported actions must be disabled with an explanation.
-- Stop collectors and remove windows on session exit, permission revocation, screen lock where appropriate, process teardown and service failure.
-
-## Rendering/performance
-
-Use event-driven updates where practical. Keep sampling frequency bounded and configurable. Avoid rebuilding the entire panel for each metric sample. Pause hidden widgets and release handlers when closed. Test touch pass-through/focus behavior on real OEM firmware.
-
-## Current limitation
-
-The existing overlay refresh loop samples once per second. That is a HUD refresh, not proof of a high-frequency game monitoring or edge gesture subsystem. Preserve it until a replacement passes regression tests.
+## Categories
+- **Perf**: Session state, Auto-Clean RAM toggle & trigger, thermal limiting status.
+- **HUD**: Live FPS, Frame Time, CPU, GPU, RAM, Temp, Refresh Rate, Compact Strip toggle, Refresh Rate cycle.
+- **Keys**: Keymapper runtime toggle, active backend & device count, Emergency Release All Inputs.
+- **Net**: Live Ping, Jitter, Packet Loss, and Run Probe Now trigger.
+- **Tools**: Floating Calculator, Notes, Mini Browser, Music Controls, and Chat Shortcuts (`FloatingToolsManager`).
+- **Rec**: Screenshot, Start/Stop Screen Recording with live timer, Microphone toggle.
+- **Quick**: Left/Right dock switch, Do Not Disturb toggle (when granted), Open App, Close Panel, Hide HUD.
+- **Auto**: Automation Engine toggle, active rule count, and last triggered rule.

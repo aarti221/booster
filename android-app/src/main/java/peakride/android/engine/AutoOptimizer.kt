@@ -12,6 +12,10 @@ object AutoOptimizer {
 
     fun maybeOptimize(context: Context, game: GameProfile?) {
         if (game == null) return
+        // Works without Shizuku or root.
+        if (SettingsStore.getBoolean(context, "memory.autoClean", true)) {
+            peakride.android.engine.RamCleaner.maybeAutoClean(context, game.packageOrExecutable)
+        }
         if (!SettingsStore.getBoolean(context, "elevated.session", false)) return
         if (!ShizukuManager.isAvailable || !ShizukuManager.shellReady) return
         val now = System.currentTimeMillis()

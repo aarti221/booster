@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import peakride.android.permissions.LivePermissions
 import peakride.core.permissions.PermissionState
+import peakride.core.permissions.PermissionCatalog
 import peakride.android.shizuku.ShizukuManager
 import peakride.android.telemetry.LiveMetrics
 import peakride.android.ui.glass.GlassButton
@@ -51,7 +52,9 @@ private val permissionRows = listOf(
     PermissionRow(LivePermissions.KEY_ACCESSIBILITY, "Accessibility", "Optional features only"),
     PermissionRow(LivePermissions.KEY_PHONE, "Phone", "Gaming Call Mode only"),
     PermissionRow(LivePermissions.KEY_SHIZUKU, "Shizuku", "Advanced system controls"),
-    PermissionRow(LivePermissions.KEY_ROOT, "Root", "Advanced controls; optional")
+    PermissionRow(LivePermissions.KEY_ROOT, "Root", "Advanced controls; optional"),
+    PermissionRow(LivePermissions.KEY_DND, "Do Not Disturb access", "Optional quiet-mode integration"),
+    PermissionRow(LivePermissions.KEY_NOTIFICATION_LISTENER, "Notification listener", "Optional notification-aware features")
 )
 
 /**
@@ -145,6 +148,19 @@ fun PermissionCenter(modifier: Modifier = Modifier) {
                     onOpenSettings = { openSettingsFor(context, row.key) }
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        GlassSection(title = "Permission guidance", subtitle = "Why access is requested and what happens if declined") {
+            PermissionCatalog.entries.forEach { descriptor ->
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                    Text(descriptor.title, color = PeakTokens.Color.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("WHY: ${descriptor.purpose}", color = PeakTokens.Color.TextSecondary, fontSize = 10.sp, lineHeight = 14.sp)
+                    Text("ENABLE: ${descriptor.enableInstructions}", color = PeakTokens.Color.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text("VERIFY: ${descriptor.verification}", color = PeakTokens.Color.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text("IF DECLINED: ${descriptor.declinedBehavior}", color = PeakTokens.Color.Warning, fontSize = 9.sp, lineHeight = 13.sp)
+                }
             }
         }
 
@@ -250,6 +266,8 @@ private fun openSettingsFor(context: Context, key: String) {
         LivePermissions.KEY_NOTIFICATIONS ->
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         LivePermissions.KEY_ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        LivePermissions.KEY_DND -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+        LivePermissions.KEY_NOTIFICATION_LISTENER -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         LivePermissions.KEY_SHIZUKU -> Intent("moe.shizuku.manager.permission.API_V23")
             .setPackage("moe.shizuku.manager")
         LivePermissions.KEY_ROOT ->

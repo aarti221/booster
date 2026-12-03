@@ -103,6 +103,37 @@ object AnalogMath {
         require(value.isFinite() && multiplier.isFinite() && multiplier in 0f..10f)
         return (value.coerceIn(-1f, 1f) * multiplier).coerceIn(-1f, 1f)
     }
+    fun applySensitivityCurve(value: Float, deadZone: Float, multiplier: Float, exponent: Float = 1f): Float {
+        require(exponent.isFinite() && exponent in 0.5f..3f)
+        val dz = applyDeadZone(value, deadZone)
+        val curved = kotlin.math.sign(dz) * Math.pow(kotlin.math.abs(dz).toDouble(), exponent.toDouble()).toFloat()
+        return sensitivity(curved, multiplier)
+    }
+}
+
+object MouseMath {
+    fun transformDelta(
+        dx: Float,
+        dy: Float,
+        sensX: Float,
+        sensY: Float,
+        deadZone: Float = 0f,
+        acceleration: Float = 1f,
+        smoothing: Float = 0f,
+        prevX: Float = 0f,
+        prevY: Float = 0f
+    ): Pair<Float, Float> {
+        require(dx.isFinite() && dy.isFinite() && sensX.isFinite() && sensY.isFinite())
+        require(deadZone in 0f..50f && acceleration in 0.5f..3f && smoothing in 0f..0.95f)
+        val mag = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        if (mag <= deadZone) return 0f to 0f
+        val accelFactor = Math.pow((mag / 10f).coerceAtLeast(1f).toDouble(), (acceleration - 1f).toDouble()).toFloat()
+        val rawX = dx * sensX * accelFactor
+        val rawY = dy * sensY * accelFactor
+        val outX = prevX * smoothing + rawX * (1f - smoothing)
+        val outY = prevY * smoothing + rawY * (1f - smoothing)
+        return outX to outY
+    }
 }
 
 

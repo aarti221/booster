@@ -25,8 +25,8 @@ class DeviceCapabilityEngine(private val context: Context) {
     fun inspect(): DeviceCompatibilityReport {
         val now = System.currentTimeMillis()
         val pm = app.packageManager
-        val inputIds = InputDevice.getDeviceIds().toList()
-        val devices = inputIds.toList().mapNotNull { InputDevice.getDevice(it) }.filterNot { it.isVirtual }
+        val inputIds = InputDevice.getDeviceIds()
+        val devices = inputIds.mapNotNull { InputDevice.getDevice(it) }.filterNot { it.isVirtual }
         val hasKeyboard = devices.any { it.keyboardType != InputDevice.KEYBOARD_TYPE_NONE || hasSource(it, InputDevice.SOURCE_KEYBOARD) }
         val hasMouse = devices.any { hasSource(it, InputDevice.SOURCE_MOUSE) }
         val hasController = devices.any { hasSource(it, InputDevice.SOURCE_GAMEPAD) || hasSource(it, InputDevice.SOURCE_JOYSTICK) }
@@ -65,7 +65,7 @@ class DeviceCapabilityEngine(private val context: Context) {
         add("media_projection", "Screen capture", mediaProjectionApi, mediaProjectionApi, false, now, "MediaProjectionManager API", listOf("Fresh user consent is required for each projection session"), permissionGranted = false)
         add("internal_audio", "Internal audio capture", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q, false, now, "AudioPlaybackCapture API", listOf("Requires MediaProjection consent and source-app capture policy support"), permissionGranted = false)
         add("dnd", "Do Not Disturb access", Build.VERSION.SDK_INT >= Build.VERSION_CODES.M, true, dnd, now, "NotificationManager policy access", if (dnd) emptyList() else listOf("Special access required"), permissionGranted = dnd)
-        add("notification_listener", "Notification listener", true, true, notificationListener, now, "Enabled notification listener services", if (notificationListener) emptyList() else listOf("Not enabled; NEXOS does not read notifications"), permissionGranted = notificationListener)
+        add("notification_listener", "Notification listener", true, true, notificationListener, now, "Enabled notification listener services", if (notificationListener) emptyList() else listOf("Not enabled; Nexos does not read notifications"), permissionGranted = notificationListener)
         add("picture_in_picture", "Picture-in-picture", pip, true, pip, now, "PackageManager feature query", emptyList())
         return registry.snapshot("${Build.MANUFACTURER} ${Build.MODEL}".trim(), Build.VERSION.SDK_INT, now)
     }

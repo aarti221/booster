@@ -30,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import peakride.android.engine.AdaptiveEngineAdapter
 import peakride.android.telemetry.LiveMetrics
@@ -74,6 +76,7 @@ fun BoostScreen(
         BottleneckAnalyzer.analyze(telemetry, game?.targetFps?.toDouble() ?: 60.0)
     }
     val scope = rememberCoroutineScope()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var phase by remember { mutableStateOf(BoostPhase.IDLE) }
     var outcome by remember { mutableStateOf<AdaptiveEngineAdapter.BoostOutcome?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -94,6 +97,10 @@ fun BoostScreen(
         message = null
         scope.launch {
             delay(650)
+            // Works without Shizuku: stop background apps first, then run the adaptive pipeline.
+            withContext(Dispatchers.IO) {
+                runCatching { peakride.android.engine.RamCleaner.clean(appContext, game.packageOrExecutable) }
+            }
             val result = runCatching {
                 adapter.optimize(LiveMetrics.state.value, gameForeground = true, gamePackage = game.packageOrExecutable)
             }.getOrNull()
@@ -231,7 +238,7 @@ fun BoostScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            GlassSection(title = "Apply", subtitle = "Applied safely · automatically undone if anything goes wrong") {
+            GlassSection(title = "Apply", subtitle = "Fail-closed transaction · rollback on instability") {
                 GlassButton(
                     text = when (phase) {
                         BoostPhase.RUNNING -> "RUNNING TRANSACTION…"

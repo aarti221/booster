@@ -36,10 +36,10 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
 
-      - name: Build PeakRide APK
+      - name: Run Unit Tests, Lint, and Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :android-app:assembleDebug --no-daemon
+          ./gradlew test :android-app:lintDebug :android-app:assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

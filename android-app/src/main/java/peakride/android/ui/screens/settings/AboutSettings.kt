@@ -79,7 +79,7 @@ fun AboutSettings(modifier: Modifier = Modifier) {
                 PeakCore(
                     active = true,
                     value = Version.NAME,
-                    label = "NEXOS",
+                    label = "Nexos",
                     sublabel = "Build phase ${Version.PHASE}",
                     coreSize = 148.dp,
                     reducedMotion = true,

@@ -190,15 +190,24 @@ fun PeakGlassSurface(
 
 @Composable
 private fun BoxScope.LiquidSweep(glass: ResolvedGlass) {
-    // Shared clock: read inside the draw lambda, so the sweep never triggers recomposition.
-    val phaseState = LocalGlassPhase.current
+    val duration = (7200 - (glass.animation * 3600)).toInt().coerceAtLeast(2200)
+    val transition = rememberInfiniteTransition(label = "glassSweep")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(duration, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "glassSweepPhase"
+    )
     Box(
         modifier = Modifier
             .matchParentSize()
             .drawBehind {
                 val band = size.width * (0.22f + glass.reflection * 0.26f)
                 val travel = size.width + band * 2f
-                val startX = -band + travel * phaseState.value
+                val startX = -band + travel * phase
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
@@ -287,7 +296,7 @@ fun GlassGlow(
     intensity: Float = 0.18f
 ) {
     val transition = rememberInfiniteTransition(label = "glassGlow")
-    val phaseState = transition.animateFloat(
+    val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -296,9 +305,9 @@ fun GlassGlow(
         ),
         label = "glassGlowPhase"
     )
+    val breathe = 0.75f + 0.25f * sin(phase * Math.PI.toFloat() * 2f)
     Box(
         modifier = modifier.drawBehind {
-            val breathe = 0.75f + 0.25f * sin(phaseState.value * Math.PI.toFloat() * 2f)
             if (size.width > 0f && size.height > 0f) {
                 drawRect(
                     brush = Brush.radialGradient(

@@ -17,8 +17,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import peakride.android.CapabilityScanner
+import peakride.android.capabilities.DeviceCapabilityEngine
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +41,9 @@ import peakride.android.ui.glass.PeakGlassSurface
 import peakride.android.ui.tokens.PeakTokens
 import peakride.core.capabilities.Capability
 import peakride.core.capabilities.DevicePerformanceProfile
+import peakride.core.capabilities.DeviceCompatibilityReport
+import peakride.core.capabilities.DeviceCapability
+import peakride.core.capabilities.DeviceCapabilityState
 import peakride.core.entitlement.CapabilityState
 
 /**
@@ -40,6 +52,17 @@ import peakride.core.entitlement.CapabilityState
  */
 @Composable
 fun CapabilityMatrixScreen(modifier: Modifier = Modifier, profile: DevicePerformanceProfile? = null) {
+    val context = LocalContext.current
+    val lifecycleOwner = context as? LifecycleOwner
+    var resumeTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+    val diagnosticReport = remember(context, resumeTick) { runCatching { DeviceCapabilityEngine(context).inspect() }.getOrNull() }
     val caps = profile?.capabilities ?: emptyList()
     val supported = caps.count { it.state == CapabilityState.SUPPORTED }
     val limited = caps.count { it.state == CapabilityState.LIMITED }
@@ -57,16 +80,15 @@ fun CapabilityMatrixScreen(modifier: Modifier = Modifier, profile: DevicePerform
             .padding(horizontal = 16.dp)
             .padding(bottom = 20.dp)
     ) {
-        if (caps.isEmpty()) {
+        if (caps.isEmpty() && diagnosticReport == null) {
             EmptyState(
                 title = "CAPABILITY SCAN PENDING",
-                message = "Nexos has not returned a capability scan yet. Nothing is assumed " +
-                    "supported until the platform confirms it."
+                message = "Nexos has not returned a capability scan yet. Nothing is assumed supported."
             )
-            return@Column
         }
-
-        HardwareReport(profile)
+        if (profile != null) HardwareReport(profile)
+        diagnosticReport?.let { DeviceCapabilitySection(it) }
+        if (caps.isNotEmpty()) {
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
@@ -88,13 +110,55 @@ fun CapabilityMatrixScreen(modifier: Modifier = Modifier, profile: DevicePerform
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+        }
         Text(
-            text = "A capability marked Unavailable stays unavailable. Nexos does not simulate " +
-                "support, and it never disables thermal protection to unlock one.",
+            text = "A capability marked unavailable stays unavailable. Nexos does not simulate support or disable thermal protection.",
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,
             lineHeight = 15.sp
         )
+    }
+}
+
+@Composable
+private fun DeviceCapabilitySection(report: DeviceCompatibilityReport) {
+    GlassSection(
+        title = "Live device capabilities",
+        subtitle = "API, permission and operational evidence · API ${report.apiLevel}"
+    ) {
+        report.capabilities.forEachIndexed { index, capability ->
+            DeviceCapabilityCard(capability)
+            if (index != report.capabilities.lastIndex) Spacer(modifier = Modifier.height(7.dp))
+        }
+    }
+    Spacer(modifier = Modifier.height(14.dp))
+}
+
+@Composable
+private fun DeviceCapabilityCard(capability: DeviceCapability) {
+    val stateColor = when (capability.state) {
+        DeviceCapabilityState.FULL -> PeakTokens.Color.Success
+        DeviceCapabilityState.LIMITED -> PeakTokens.Color.Warning
+        DeviceCapabilityState.PERMISSION_REQUIRED -> PeakTokens.Color.AccentSecondary
+        DeviceCapabilityState.TEMPORARILY_UNAVAILABLE, DeviceCapabilityState.ERROR -> PeakTokens.Color.Warning
+        DeviceCapabilityState.UNSUPPORTED -> PeakTokens.Color.TextMuted
+    }
+    PeakGlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        spec = GlassSpec(depth = GlassDepth.RAISED, glow = 0.08f, cornerRadius = 13f),
+        shape = RoundedCornerShape(13.dp),
+        contentPadding = PaddingValues(11.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(capability.displayName, color = PeakTokens.Color.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(capability.state.name.replace('_', ' '), color = stateColor, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(capability.source, color = PeakTokens.Color.TextMuted, fontSize = 8.sp)
+            capability.limitations.forEach { limitation ->
+                Text("• $limitation", color = PeakTokens.Color.TextSecondary, fontSize = 9.sp, lineHeight = 13.sp)
+            }
+        }
     }
 }
 

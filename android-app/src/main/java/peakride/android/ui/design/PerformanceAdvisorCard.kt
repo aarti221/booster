@@ -41,7 +41,7 @@ fun PerformanceAdvisorCard(
             .padding(16.dp)
     ) {
         Text(
-            text = "NEXOS INTELLIGENCE",
+            text = "Nexos INTELLIGENCE",
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = PeakTokens.Type.Caption,
                 color = Color.TextMuted,

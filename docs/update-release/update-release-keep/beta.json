@@ -1,0 +1,7 @@
+{
+  "versionCode": 11,
+  "versionName": "2.3.2",
+  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.3.2/Nexos-2.3.2.apk",
+  "sha256": "d831182685c675722e04dbb1f543cfb5cfe42d4fe628682a6d4b38c5ac76ed33",
+  "changelog": "Nexos 2.3.2: NEXOS_COMPLETE_SOURCE merged additively (key mapper input, device capabilities, profiles, sessions, permission intelligence, network diagnostics, automation) plus fixed IntArray mapNotNull in new device repositories."
+}

@@ -34,6 +34,7 @@ import peakride.android.engine.AdaptiveEngineAdapter
 import peakride.android.engine.AutoOptimizer
 import peakride.core.capabilities.DevicePerformanceProfile
 import peakride.android.permissions.LivePermissions
+import peakride.android.session.AndroidSessionManager
 import peakride.android.session.SessionRecorder
 import peakride.android.settings.SettingsStore
 import peakride.android.telemetry.LiveMetrics
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                                 LivePermissions.publish(permissions)
                                 AutoOptimizer.maybeOptimize(this@MainActivity, metrics.game)
                                 SessionRecorder.onSample(this@MainActivity, metrics.game, metrics.telemetry)
+                                AndroidSessionManager.onGameTick(this@MainActivity, metrics.game, metrics.telemetry)
                             }
                         }
                     } catch (_: Exception) {
@@ -102,6 +104,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Re-query special app access after returning from Android Settings; grants may be revoked.
+        runCatching { LivePermissions.refresh(this) }
         LiveMetrics.onShizukuChanged()
     }
 

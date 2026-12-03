@@ -67,3 +67,8 @@
 - No master secrets or payment keys in client; production server-side coupon validation
 - No arbitrary shell from untrusted input; allowlist; validate; least privilege
 - No fake permission states, telemetry, optimizations; unsupported = unavailable/LIMITED
+
+
+## NEXOS mandatory permission gate
+
+Before implementing or modifying any feature, follow `NEXOS_PERMISSION_INTELLIGENCE.md`: classify Android access, inspect API/manifest/OEM/foreground-service requirements, implement contextual consent, re-verify after grant/revocation, register capability state and test denial/recovery. Never infer touch injection from overlay, Accessibility or Shizuku availability.

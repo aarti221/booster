@@ -1,27 +1,13 @@
-# NEXOS Keymapper Guide — Implementation Status
+# NEXOS Keymapper Guide
 
-## Existing state
+## Architecture
+- **Input Detection**: `AndroidInputDeviceRepository` enumerates physical keyboards, mice, and gamepads/joysticks with per-axis `MotionRange` metadata and registers `InputManager.InputDeviceListener` for hotplug/disconnect recovery.
+- **Mapping Runtime**: `MappingRuntime` handles `HOLD`, `TOGGLE`, and `REPEAT` modes, modifier keys, conflict detection (`MappingConflictDetector`), and `releaseAll()` stuck-key protection.
+- **Analog & Mouse Math**: `AnalogMath.applyDeadZone` / `applySensitivityCurve` and `MouseMath.transformDelta` (H/V sensitivity, dead zone, acceleration, smoothing).
+- **Mapping Editor**: Accessible via Settings -> `Mapping Editor`. Supports normalized coordinates (`0..1`), drag-to-move, add Key/Stick/Aim Zone, Edit Mode vs Play/Test Mode, undo/redo, duplicate, and validated JSON import/export (`AndroidProfilePersistence` schema v2).
 
-The audited source contains an Input Settings screen and Android input-device references, but no complete keyboard/mouse/controller-to-touch mapping runtime or mapping editor. The first NEXOS implementation must not label these partial settings as a working keymapper.
-
-## Required architecture
-
-1. Native input diagnostics: enumerate Android `InputDevice` instances, source classes, key ranges, motion ranges, descriptors and hotplug events.
-2. Shared mapping model: versioned profile, source device identifier, input code/axis, output action, normalized coordinates, sensitivity/dead zone, activation/release behavior and profile ID.
-3. Mapping editor: separate Edit/Play modes; normalized coordinates; safe bounds/insets; undo/redo; validation; persistence.
-4. Backend contract: capability detection, authorization verification, submission, release, disconnect handling, error reporting and shutdown.
-5. Device profiles: keyboard, mouse and controller layouts; never assume all HID devices share one button layout.
-6. Runtime safety: deduplicate events, order down/up correctly, release all held virtual actions on disconnect, game exit, service death or emergency stop.
-
-## Modes
-
-- **Native Input Mode:** observe and report connected hardware; preserve the game's native input path. Do not inject or intercept unless a specific supported feature requires it.
-- **Touch Mapping Mode:** only enable when an actual backend has been verified for this device/API and use case. Accessibility gesture APIs are not a high-frequency multi-touch gaming API. Shizuku alone does not grant unrestricted input injection. Root remains optional and device-specific.
-
-## Import/export
-
-Use versioned JSON or another explicit schema, strict bounds/type validation, known action allowlists, maximum mapping counts and coordinate validation. Never execute commands or code from a profile. Migrate old profiles transactionally and retain a backup on failure.
-
-## Test gate
-
-Unit-test coordinate normalization, transforms/insets, sensitivity, dead zones, event ordering, duplicate suppression, profile validation/migration and emergency release. Hardware-test wired/Bluetooth keyboard, mouse, Xbox-style, PlayStation-style and generic HID controllers. Mark untested hardware as not tested. Do not bypass anti-cheat or game security.
+## Input Backends & Honesty
+- `native`: Handles physical input events inside NEXOS / Test Pad (`supportsTouch = false`).
+- `accessibility`: Single-stroke `GestureDescription` taps when Accessibility Service is enabled (`LIMITED`; not a universal multi-touch gaming backend).
+- `shizuku` / `root`: Verified capability checks only; never bypasses game anti-cheat.
+- **Emergency Release**: Available in `InputSettings`, Gaming Swipe Panel -> Keys, and automatically triggered on controller disconnect or screen lock.

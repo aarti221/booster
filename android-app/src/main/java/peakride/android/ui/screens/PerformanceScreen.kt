@@ -275,10 +275,11 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
                 title = "Raw snapshot",
                 subtitle = "Every tracked field, exactly as the sampler returned it"
             ) {
-                RawField("fps", t.fps?.toString())
-                RawField("frameTimeMs", t.frameTimeMs?.toString())
-                RawField("frameP1LowMs", t.frameP1LowMs?.toString())
-                RawField("frameP01LowMs", t.frameP01LowMs?.toString())
+                val noFrames = frameReason(LiveMetrics.gameState.value != null)
+                RawField("fps", t.fps?.toString() ?: noFrames)
+                RawField("frameTimeMs", t.frameTimeMs?.toString() ?: noFrames)
+                RawField("frameP1LowMs", t.frameP1LowMs?.toString() ?: noFrames)
+                RawField("frameP01LowMs", t.frameP01LowMs?.toString() ?: noFrames)
                 RawField("frameDataAvailable", t.frameDataAvailable.toString())
                 RawField("cpuUtilPercent", t.cpuUtilPercent?.toString())
                 RawField("gpuUtilPercent", t.gpuUtilPercent?.toString())
@@ -289,7 +290,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
                 RawField("thermalSeverity", t.thermalSeverity?.toString())
                 RawField("refreshRateHz", t.refreshRateHz?.toString())
                 RawField("pingMs", t.pingMs?.toString())
-                RawField("storageIoBytesPerSec", t.storageIoBytesPerSec?.toString())
+                RawField("storageIoBytesPerSec", t.storageIoBytesPerSec?.toString() ?: "warming up / blocked by device")
             }
         }
 
@@ -302,6 +303,13 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
             lineHeight = 15.sp
         )
     }
+}
+
+/** Why frame data is empty. Android only exposes another app's frame timing to the shell user. */
+private fun frameReason(gameForeground: Boolean): String = when {
+    !gameForeground -> "no game in foreground"
+    !peakride.android.shizuku.ShizukuManager.shellReady -> "needs Shizuku/ADB for game frames"
+    else -> "no frames reported yet"
 }
 
 @Composable
