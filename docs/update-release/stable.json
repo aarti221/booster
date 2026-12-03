@@ -1,0 +1,7 @@
+{
+  "versionCode": 6,
+  "versionName": "2.1.1",
+  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.1.1/PeakRide-2.1.1.apk",
+  "sha256": "ae8843b0d0cb441222d5354ade148a71b9cfb517e7a62eb703a18b5be088f804",
+  "changelog": "PeakRide 2.1.1: landscape Game Command Center with live CPU/GPU load graphs and MEASURED/ESTIMATE badges, multi-vendor GPU telemetry, verified Shizuku boost readback, thermal overlay warning, shell-aware capability detection and in-app update channel."
+}
