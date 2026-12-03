@@ -11,6 +11,15 @@ android {
     namespace = "peakride.android"
     compileSdk = 34
 
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     // Stable debug signing so in-app updates keep the same certificate across CI runs.
     signingConfigs {
         getByName("debug") {
@@ -22,10 +31,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aether.gamingsuite"
+        applicationId = "peakride.peakride"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
+        versionCode = 13
         versionName = "1.0.0"
         buildConfigField("String", "UPDATE_BASE_URL", "\"$peakRideUpdateBaseUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
