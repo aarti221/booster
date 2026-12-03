@@ -38,3 +38,10 @@ Changes
   frequency since last sample; `estimate:frequency` = current frequency position). Estimates are labelled
   in `ShizukuManager.gpuSource`, never reported as a measured counter.
 - Shell service version 6 (forces Shizuku to restart the old service).
+
+## Round 4: Landscape Game Command redesign
+- Wide CPU and GPU live-load panels (big %, load bar, MHz/temp, rolling 60-sample graph). GPU shows a
+  MEASURED / ESTIMATE / UNAVAILABLE badge.
+- Fixed clipped/wrapping text ("System load" per-letter wrap, cut-off TEMP, wrapped RESCAN LIBRARY): single-line
+  `ActionChip` buttons, ellipsised names, safe-area insets, compact stat chips (FPS, FRAME, BATTERY, RAM).
+- Ambient cyan/violet background glow; load colour turns amber at 75% and red at 90%.

@@ -4,6 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,6 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +51,15 @@ import peakride.android.ui.glass.*
 import peakride.android.ui.nav.NavDestination
 import peakride.android.ui.tokens.PeakTokens
 import peakride.core.games.GameProfile
+
+private const val HISTORY_SIZE = 60
+private val cpuHistory = mutableStateListOf<Float>()
+private val gpuHistory = mutableStateListOf<Float>()
+
+private fun MutableList<Float>.pushCapped(v: Float) {
+    add(v)
+    while (size > HISTORY_SIZE) removeAt(0)
+}
 
 /** Landscape-first Game Command Center. Game selection is distinct from foreground detection. */
 @Composable
@@ -58,6 +80,12 @@ fun LandscapeGameCenterScreen(
     var boostState by remember { mutableStateOf("Select a game to prepare its profile") }
     var boostBusy by remember { mutableStateOf(false) }
     var scanKey by remember { mutableIntStateOf(0) }
+
+    // Rolling load history for the CPU/GPU graphs. Only real readings are recorded.
+    LaunchedEffect(t.timestampMs) {
+        t.cpuUtilPercent?.let { cpuHistory.pushCapped(it.toFloat().coerceIn(0f, 100f)) }
+        t.gpuUtilPercent?.let { gpuHistory.pushCapped(it.toFloat().coerceIn(0f, 100f)) }
+    }
 
     LaunchedEffect(scanKey) {
         scanState = "Scanning installed games…"
@@ -97,33 +125,66 @@ fun LandscapeGameCenterScreen(
             .onFailure { boostState = "Launch failed: ${it.message ?: "Android blocked launch"}" }
     }
 
+    val gpuSource = ShizukuManager.gpuSource
+    val gpuBadge = when {
+        t.gpuUtilPercent == null -> "UNAVAILABLE"
+        gpuSource?.startsWith("estimate") == true -> "ESTIMATE"
+        else -> "MEASURED"
+    }
+    val shellLine = if (ShizukuManager.shellReady) "SHELL READY" else if (ShizukuManager.isAvailable) "CONNECTING" else "SHELL OFFLINE"
+    val overlayLine = if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)) "OVERLAY OK" else "OVERLAY NEEDS PERMISSION"
+
     Row(
-        modifier.fillMaxSize().background(PeakTokens.Color.BackgroundDark).padding(12.dp),
+        modifier
+            .fillMaxSize()
+            .background(PeakTokens.Color.BackgroundDark)
+            .drawBehind {
+                drawRect(Brush.radialGradient(
+                    listOf(Color(0x2A7FD4FF), Color.Transparent),
+                    center = Offset(size.width * 0.78f, 0f), radius = size.width * 0.65f))
+                drawRect(Brush.radialGradient(
+                    listOf(Color(0x22B18CFF), Color.Transparent),
+                    center = Offset(0f, size.height), radius = size.width * 0.45f))
+            }
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.width(190.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("PEAKRIDE", color = PeakTokens.Color.AccentPrimary, fontSize = 21.sp, fontWeight = FontWeight.Black)
-            Text("NEXUS  /  GAME COMMAND", color = PeakTokens.Color.TextMuted, fontSize = 9.sp, letterSpacing = 1.1.sp)
-            GlassButton("EXIT GAME MODE", onClick = onExit, primary = false, modifier = Modifier.fillMaxWidth())
-            Text("FOREGROUND", color = PeakTokens.Color.TextMuted, fontSize = 9.sp)
-            Text(foregroundGame?.name ?: "Not detected", color = PeakTokens.Color.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("SELECTED GAME", color = PeakTokens.Color.TextMuted, fontSize = 9.sp)
-            Text(selectedGame?.name ?: "Choose from library", color = PeakTokens.Color.AccentPrimary, fontSize = 12.sp)
-            Text(scanState, color = PeakTokens.Color.TextMuted, fontSize = 9.sp)
-            GlassButton("↻  RESCAN LIBRARY", { scanKey++ }, primary = false, modifier = Modifier.fillMaxWidth(), icon = Icons.Filled.Refresh)
+        // ── Left rail ─────────────────────────────────────────────────────────
+        Column(Modifier.width(172.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("PEAKRIDE", color = PeakTokens.Color.AccentPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("NEXUS / GAME COMMAND", color = PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.sp, maxLines = 1)
+            ActionChip("EXIT GAME MODE", onExit, Modifier.fillMaxWidth().height(34.dp), accent = PeakTokens.Color.Danger)
+            Spacer(Modifier.height(2.dp))
+            RailLabel("FOREGROUND")
+            Text(foregroundGame?.name ?: "Not detected", color = PeakTokens.Color.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RailLabel("SELECTED GAME")
+            Text(selectedGame?.name ?: "Choose from library", color = PeakTokens.Color.AccentPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(scanState, color = PeakTokens.Color.TextMuted, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            ActionChip("RESCAN LIBRARY", { scanKey++ }, Modifier.fillMaxWidth().height(34.dp))
             Spacer(Modifier.weight(1f))
-            GlassButton("OPEN GAME LIBRARY", { onNavigate(NavDestination.GAMES) }, primary = false, modifier = Modifier.fillMaxWidth())
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(if (ShizukuManager.shellReady) PeakTokens.Color.Success else PeakTokens.Color.Warning))
+                Spacer(Modifier.width(6.dp))
+                Text(shellLine, color = PeakTokens.Color.TextSecondary, fontSize = 9.sp, letterSpacing = .8.sp, maxLines = 1)
+            }
+            Text(overlayLine, color = PeakTokens.Color.TextMuted, fontSize = 9.sp, letterSpacing = .8.sp, maxLines = 1)
+            ActionChip("GAME LIBRARY", { onNavigate(NavDestination.GAMES) }, Modifier.fillMaxWidth().height(34.dp))
         }
 
         Spacer(Modifier.width(10.dp))
+
+        // ── Nexus core ────────────────────────────────────────────────────────
         PeakGlassSurface(
             spec = GlassSpec(material = GlassMaterial.LIQUID, depth = GlassDepth.HOLOGRAPHIC, glow = .55f),
-            contentPadding = PaddingValues(14.dp), modifier = Modifier.width(290.dp).fillMaxHeight()
+            contentPadding = PaddingValues(10.dp), modifier = Modifier.width(236.dp).fillMaxHeight()
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                PeakCore(active = boostBusy, value = if (boostBusy) "RUN" else "READY", label = "NEXUS CORE", sublabel = selectedGame?.name ?: "SELECT A GAME", coreSize = 158.dp, reducedMotion = false, quality = EffectQuality.HIGH)
-                Spacer(Modifier.height(8.dp))
-                GlassButton(if (boostBusy) "APPLYING…" else "APPLY PERFORMANCE", {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
+                PeakCore(active = boostBusy, value = if (boostBusy) "RUN" else "READY", label = "NEXUS CORE", sublabel = selectedGame?.name ?: "SELECT A GAME", coreSize = 120.dp, reducedMotion = false, quality = EffectQuality.HIGH)
+                Spacer(Modifier.height(6.dp))
+                Text(boostState, color = PeakTokens.Color.TextSecondary, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                ActionChip(if (boostBusy) "APPLYING…" else "APPLY PERFORMANCE", {
                     val target = selectedGame
                     if (target == null) {
                         boostState = "Select a game first"
@@ -141,11 +202,9 @@ fun LandscapeGameCenterScreen(
                             boostBusy = false
                         }
                     }
-                }, modifier = Modifier.fillMaxWidth(), icon = Icons.Filled.Bolt)
-                Spacer(Modifier.height(8.dp))
-                Text(boostState, color = PeakTokens.Color.TextMuted, fontSize = 9.sp)
-                Spacer(Modifier.weight(1f))
-                GlassButton("RESTORE STANDARD MODE", {
+                }, Modifier.fillMaxWidth().height(40.dp), accent = PeakTokens.Color.AccentPrimary, filled = true, icon = Icons.Filled.Bolt)
+                Spacer(Modifier.height(6.dp))
+                ActionChip("RESTORE STANDARD MODE", {
                     val target = selectedGame
                     if (target == null || !ShizukuManager.shellReady) boostState = "Select a game and connect Shizuku first"
                     else {
@@ -160,47 +219,174 @@ fun LandscapeGameCenterScreen(
                             boostBusy = false
                         }
                     }
-                }, primary = false, modifier = Modifier.fillMaxWidth())
+                }, Modifier.fillMaxWidth().height(34.dp))
             }
         }
 
         Spacer(Modifier.width(10.dp))
+
+        // ── Live telemetry ────────────────────────────────────────────────────
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LoadPanel(
+                title = "CPU", percent = t.cpuUtilPercent, history = cpuHistory.toList(),
+                accent = PeakTokens.Color.AccentPrimary, badge = if (t.cpuUtilPercent == null) "UNAVAILABLE" else "SYSTEM LOAD",
+                stats = listOfNotNull(
+                    t.cpuFreqMhz?.let { "%.0f MHz".format(it) },
+                    t.cpuTempC?.let { "%.0f°C".format(it) }
+                ),
+                modifier = Modifier.fillMaxWidth().height(92.dp)
+            )
+            LoadPanel(
+                title = "GPU", percent = t.gpuUtilPercent, history = gpuHistory.toList(),
+                accent = PeakTokens.Color.AccentSecondary, badge = gpuBadge,
+                stats = listOfNotNull(
+                    t.gpuFreqMhz?.let { "%.0f MHz".format(it) },
+                    t.gpuTempC?.let { "%.0f°C".format(it) }
+                ),
+                modifier = Modifier.fillMaxWidth().height(92.dp)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                MetricTile(label = "FPS", value = t.fps?.let { "%.0f".format(it) } ?: "—", unit = if (t.frameDataAvailable) "Measured" else "Unavailable", modifier = Modifier.weight(1f))
-                MetricTile(label = "FRAME", value = t.frameTimeMs?.let { "%.1f ms".format(it) } ?: "—", unit = "Measured median", modifier = Modifier.weight(1f))
-                MetricTile(label = "CPU", value = t.cpuUtilPercent?.let { "%.0f%%".format(it) } ?: "—", unit = "System load", modifier = Modifier.weight(1f))
-                MetricTile(label = "TEMP", value = t.batteryTempC?.let { "%.1f°C".format(it) } ?: "—", unit = "Battery sensor", modifier = Modifier.weight(1f))
+                StatChip("FPS", t.fps?.let { "%.0f".format(it) } ?: "—", Modifier.weight(1f))
+                StatChip("FRAME", t.frameTimeMs?.let { "%.1f ms".format(it) } ?: "—", Modifier.weight(1f))
+                StatChip("BATTERY", t.batteryTempC?.let { "%.1f°C".format(it) } ?: "—", Modifier.weight(1f))
+                StatChip("RAM", if (t.ramUsedBytes != null && (t.ramTotalBytes ?: 0L) > 0L) "%.0f%%".format(t.ramUsedBytes!! * 100.0 / t.ramTotalBytes!!) else "—", Modifier.weight(1f))
             }
-            Text("YOUR GAME LIBRARY", color = PeakTokens.Color.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (games.isEmpty()) {
+                    Text("No games listed yet — tap RESCAN LIBRARY", color = PeakTokens.Color.TextMuted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 18.dp))
+                }
                 games.forEach { game ->
                     val active = selectedGame?.packageOrExecutable == game.packageOrExecutable
                     PeakGlassSurface(
-                        modifier = Modifier.width(155.dp).height(74.dp).clickable { selectedGame = game; boostState = "${game.name} selected" },
+                        modifier = Modifier.width(138.dp).height(50.dp).clickable { selectedGame = game; boostState = "${game.name} selected" },
                         spec = GlassSpec(depth = if (active) GlassDepth.HOLOGRAPHIC else GlassDepth.RAISED, glow = if (active) .4f else .08f),
-                        contentPadding = PaddingValues(10.dp)
+                        contentPadding = PaddingValues(8.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(game.name, color = if (active) PeakTokens.Color.AccentPrimary else PeakTokens.Color.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text(if (active) "SELECTED PROFILE" else "TAP TO SELECT", color = PeakTokens.Color.TextMuted, fontSize = 8.sp)
+                        Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
+                            Text(game.name, color = if (active) PeakTokens.Color.AccentPrimary else PeakTokens.Color.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (active) "SELECTED" else "TAP TO SELECT", color = PeakTokens.Color.TextMuted, fontSize = 8.sp, maxLines = 1)
                         }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                GlassButton("PERFORMANCE", { onNavigate(NavDestination.BOOST) }, primary = false, modifier = Modifier.weight(1f), icon = Icons.Filled.Speed)
-                GlassButton("GYRO CENTER", onOpenGyro, primary = false, modifier = Modifier.weight(1f), icon = Icons.Filled.Gamepad)
-                GlassButton("GAME PROFILE", onOpenProfiles, primary = false, modifier = Modifier.weight(1f))
-                GlassButton("LAUNCH GAME", { launchSelectedGame() }, modifier = Modifier.weight(1f), icon = Icons.Filled.Gamepad)
+                ActionChip("PERFORMANCE", { onNavigate(NavDestination.BOOST) }, Modifier.weight(1f).height(36.dp))
+                ActionChip("GYRO", onOpenGyro, Modifier.weight(1f).height(36.dp))
+                ActionChip("PROFILE", onOpenProfiles, Modifier.weight(1f).height(36.dp))
+                ActionChip("LAUNCH", { launchSelectedGame() }, Modifier.weight(1f).height(36.dp), accent = PeakTokens.Color.Success, filled = true, icon = Icons.Filled.Gamepad)
             }
-            GlassSection(title = "NEXUS QUICK STATUS", subtitle = "Hardware restrictions and Android permissions remain in force") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatusPod("SHIZUKU", if (ShizukuManager.shellReady) "SHELL READY" else if (ShizukuManager.isAvailable) "CONNECTING" else "OFFLINE", Modifier.weight(1f))
-                    StatusPod("OVERLAY", if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)) "ALLOWED" else "PERMISSION", Modifier.weight(1f))
-                    StatusPod("THERMAL", "PROTECTED", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable private fun RailLabel(text: String) {
+    Text(text, color = PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+}
+
+/** Single-line glass action button. Never wraps its label, unlike a wrapped multi-word GlassButton. */
+@Composable private fun ActionChip(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Color = PeakTokens.Color.AccentPrimary,
+    filled: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
+    PeakGlassSurface(
+        modifier = modifier,
+        spec = GlassSpec(depth = if (filled) GlassDepth.HOLOGRAPHIC else GlassDepth.RAISED, glow = if (filled) .45f else .08f),
+        contentPadding = PaddingValues(horizontal = 6.dp),
+        onClick = onClick
+    ) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(5.dp))
+            }
+            Text(
+                text, color = if (filled) accent else PeakTokens.Color.TextPrimary,
+                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp,
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip
+            )
+        }
+    }
+}
+
+/** Wide rectangular live-load panel: big percentage, load bar, details and a rolling graph. */
+@Composable private fun LoadPanel(
+    title: String,
+    percent: Double?,
+    history: List<Float>,
+    accent: Color,
+    badge: String,
+    stats: List<String>,
+    modifier: Modifier = Modifier
+) {
+    val frac by animateFloatAsState(((percent ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f), tween(450), label = "load")
+    val tint = when {
+        percent == null -> PeakTokens.Color.TextMuted
+        percent >= 90.0 -> PeakTokens.Color.Danger
+        percent >= 75.0 -> PeakTokens.Color.Warning
+        else -> accent
+    }
+    PeakGlassSurface(modifier, GlassSpec(depth = GlassDepth.RAISED, glow = .2f), contentPadding = PaddingValues(10.dp)) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(118.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(accent))
+                    Spacer(Modifier.width(6.dp))
+                    Text(title, color = PeakTokens.Color.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(percent?.let { "%.0f".format(it) } ?: "—", color = tint, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                    if (percent != null) Text("%", color = PeakTokens.Color.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 2.dp, bottom = 5.dp))
+                }
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x22FFFFFF))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).clip(RoundedCornerShape(3.dp)).background(tint))
+                }
+                Text(if (stats.isEmpty()) "No sensor data" else stats.joinToString("  ·  "), color = PeakTokens.Color.TextSecondary, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Color(0x14000000))) {
+                LoadGraph(history, accent, Modifier.fillMaxSize())
+                Text(badge, color = if (badge == "ESTIMATE") PeakTokens.Color.Warning else PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+                if (history.size < 2) {
+                    Text("Waiting for samples", color = PeakTokens.Color.TextMuted, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
                 }
             }
+        }
+    }
+}
+
+@Composable private fun LoadGraph(points: List<Float>, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        listOf(0.25f, 0.5f, 0.75f).forEach { drawLine(Color(0x14FFFFFF), Offset(0f, h * it), Offset(w, h * it), 1f) }
+        if (points.size < 2) return@Canvas
+        val step = w / (HISTORY_SIZE - 1)
+        val startX = w - step * (points.size - 1)
+        fun y(v: Float) = h - (v.coerceIn(0f, 100f) / 100f) * (h - 6f) - 3f
+        val line = Path()
+        val fill = Path()
+        points.forEachIndexed { i, v ->
+            val x = startX + i * step
+            if (i == 0) { line.moveTo(x, y(v)); fill.moveTo(x, h); fill.lineTo(x, y(v)) }
+            else { line.lineTo(x, y(v)); fill.lineTo(x, y(v)) }
+        }
+        fill.lineTo(w, h)
+        fill.close()
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = .35f), Color.Transparent)))
+        drawPath(line, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color, 3.5.dp.toPx(), Offset(w, y(points.last())))
+    }
+}
+
+@Composable private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
+    PeakGlassSurface(modifier.height(48.dp), GlassSpec(depth = GlassDepth.RAISED, glow = .1f), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)) {
+        Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
+            Text(label, color = PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(value, color = PeakTokens.Color.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
         }
     }
 }
