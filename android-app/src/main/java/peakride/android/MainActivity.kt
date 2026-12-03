@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -135,9 +136,13 @@ class MainActivity : ComponentActivity() {
 
                         // Capability scanning is isolated from composition and performed off
                         // the main thread. A failed scan leaves the dashboard usable.
+                        // Re-scan whenever the Shizuku shell service connects/disconnects.
+                        val shellTick by peakride.android.shizuku.ShizukuManager.shellState
+                            .collectAsState()
                         val profile by produceState<peakride.core.capabilities.DevicePerformanceProfile?>(
                             initialValue = null,
-                            key1 = this@MainActivity
+                            key1 = this@MainActivity,
+                            key2 = shellTick
                         ) {
                             value = withContext(Dispatchers.Default) {
                                 runCatching { CapabilityScanner.scan(this@MainActivity) }.getOrNull()

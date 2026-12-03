@@ -74,18 +74,144 @@ class PeakShellService : IPeakShell.Stub() {
     override fun info(): String =
         "uid=${Process.myUid()} sdk=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} device=${Build.MANUFACTURER} ${Build.MODEL}"
 
-    /** GPU busy percentage from the Adreno kgsl counters. Shell can read these; normal apps cannot. */
+    /**
+     * GPU busy percentage. Tries several sysfs sources (Adreno, Mali, Samsung/MediaTek/devfreq style)
+     * in order and returns the first one this device lets the shell read. Reports which one worked
+     * ("gpu.source=") or, if none work, why each failed.
+     */
     private fun readGpuBusy(): String {
-        val pct = runCatching { File("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage").readText() }.getOrNull()
-            ?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
-        if (pct != null) return encode(0, "gpu.percent=$pct", "")
-
-        val pair = runCatching { File("/sys/class/kgsl/kgsl-3d0/gpubusy").readText() }.getOrNull()
-            ?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toLongOrNull() }
-        if (pair != null && pair.size >= 2 && pair[1] > 0L) {
-            return encode(0, "gpu.percent=${(pair[0] * 100L / pair[1]).coerceIn(0L, 100L)}", "")
+        val tried = StringBuilder()
+        for ((path, parser) in gpuSources()) {
+            val text = try {
+                File(path).readText()
+            } catch (t: Throwable) {
+                val denied = t.message?.contains("denied", true) == true || t.message?.contains("EACCES") == true
+                if (File(path).exists()) tried.append("$path: ${if (denied) "denied" else "unreadable"}\n")
+                continue
+            }
+            val pct = runCatching { parser(text.trim()) }.getOrNull()
+            if (pct != null) {
+                return encode(0, "gpu.percent=${pct.coerceIn(0, 100)}\ngpu.source=$path", "")
+            }
+            tried.append("$path: unparseable\n")
         }
-        return encode(1, "", "No readable GPU busy counter (kgsl). Blocked by SELinux or not an Adreno GPU.")
+        // No real load counter is readable. Fall back to estimates derived from the GPU
+        // frequency governor, which scales with load. These are flagged "estimate:" so the UI
+        // and logs never present them as a measured counter.
+        gpuTimeInStateEstimate()?.let {
+            return encode(0, "gpu.percent=$it\ngpu.source=estimate:trans_stat", "")
+        }
+        gpuFrequencyEstimate()?.let {
+            return encode(0, "gpu.percent=$it\ngpu.source=estimate:frequency", "")
+        }
+        val msg = if (tried.isEmpty()) "No GPU load file found on this device." else "No readable GPU load source:\n$tried"
+        return encode(1, "", msg.trim())
+    }
+
+    private var prevGpuStat: Map<Long, Long>? = null
+
+    private fun gpuDevfreqDirs(): List<File> {
+        val dirs = mutableListOf<File>()
+        dirs += File("/sys/class/kgsl/kgsl-3d0/devfreq")
+        runCatching {
+            File("/sys/class/devfreq").listFiles()
+                ?.filter { d -> listOf("gpu", "kgsl", "mali", "g3d").any { d.name.contains(it, true) } }
+                ?.let { dirs += it }
+        }
+        return dirs.filter { it.exists() }
+    }
+
+    /**
+     * Share of time since the previous call that the GPU spent above its lowest frequency, from
+     * devfreq trans_stat (time_in_state). The first call only stores a baseline and returns null.
+     */
+    private fun gpuTimeInStateEstimate(): Int? {
+        for (dir in gpuDevfreqDirs()) {
+            val text = runCatching { File(dir, "trans_stat").readText() }.getOrNull() ?: continue
+            val now = mutableMapOf<Long, Long>()
+            for (line in text.lines()) {
+                val m = Regex("^\\*?\\s*(\\d+):(.*)$").find(line.trim()) ?: continue
+                val freq = m.groupValues[1].toLongOrNull() ?: continue
+                val nums = Regex("\\d+").findAll(m.groupValues[2]).map { it.value.toLongOrNull() ?: 0L }.toList()
+                if (nums.isNotEmpty()) now[freq] = nums.last() // last column is time(ms) in that state
+            }
+            if (now.size < 2) continue
+            val prev = prevGpuStat
+            prevGpuStat = now
+            if (prev == null) return null
+            val minFreq = now.keys.min()
+            var total = 0L
+            var busy = 0L
+            for ((f, t) in now) {
+                val d = (t - (prev[f] ?: t)).coerceAtLeast(0L)
+                total += d
+                if (f > minFreq) busy += d
+            }
+            return if (total > 0L) (busy * 100L / total).toInt().coerceIn(0, 100) else null
+        }
+        return null
+    }
+
+    /** Position of the current GPU frequency between its lowest and highest step, as a percentage. */
+    private fun gpuFrequencyEstimate(): Int? {
+        val cur = readLong("/sys/class/kgsl/kgsl-3d0/gpuclk")
+            ?: readLong("/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq")
+            ?: gpuDevfreqDirs().firstNotNullOfOrNull { readLong(File(it, "cur_freq").path) }
+            ?: return null
+        val steps = gpuDevfreqDirs().firstNotNullOfOrNull { d ->
+            runCatching { File(d, "available_frequencies").readText() }.getOrNull()
+                ?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size >= 2 }
+        } ?: runCatching { File("/sys/class/kgsl/kgsl-3d0/gpu_available_frequencies").readText() }.getOrNull()
+            ?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size >= 2 }
+        val lo = steps?.min() ?: readLong("/sys/class/kgsl/kgsl-3d0/min_clock_mhz")?.times(1_000_000L) ?: return null
+        val hi = steps?.max() ?: readLong("/sys/class/kgsl/kgsl-3d0/max_gpuclk") ?: return null
+        if (hi <= lo) return null
+        return ((cur - lo) * 100L / (hi - lo)).toInt().coerceIn(0, 100)
+    }
+
+    private fun gpuSources(): List<Pair<String, (String) -> Int?>> {
+        val firstInt: (String) -> Int? = { Regex("\\d+").find(it)?.value?.toIntOrNull() }
+        // "busy total" counters (Adreno gpubusy)
+        val ratio: (String) -> Int? = { t ->
+            val n = t.split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+            if (n.size >= 2 && n[1] > 0L) (n[0] * 100L / n[1]).toInt() else null
+        }
+        // devfreq "load" style: "37@600000000Hz"
+        val atFreq: (String) -> Int? = { Regex("^(\\d+)").find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        // Mali utilisation is 0..255 on some kernels
+        val mali255: (String) -> Int? = { t -> firstInt(t)?.let { if (it > 100) it * 100 / 255 else it } }
+
+        val list = mutableListOf<Pair<String, (String) -> Int?>>()
+        // Qualcomm Adreno
+        list += "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage" to firstInt
+        list += "/sys/class/kgsl/kgsl-3d0/gpubusy" to ratio
+        list += "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load" to firstInt
+        list += "/sys/class/kgsl/kgsl-3d0/gpu_load" to firstInt
+        // Samsung / generic
+        list += "/sys/kernel/gpu/gpu_busy" to firstInt
+        list += "/sys/kernel/gpu/gpu_utilization" to firstInt
+        // Arm Mali
+        list += "/sys/class/misc/mali0/device/utilisation" to mali255
+        list += "/sys/class/misc/mali0/device/utilization" to mali255
+        list += "/sys/devices/platform/mali/utilisation" to mali255
+        list += "/sys/module/mali/parameters/mali_gpu_utilization" to mali255
+        // MediaTek / PowerVR
+        list += "/sys/kernel/ged/hal/gpu_utilization" to firstInt
+        list += "/sys/module/ged/parameters/gpu_loading" to firstInt
+        val gpufreqLoading: (String) -> Int? = { t ->
+            Regex("loading\\D*(\\d+)", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)?.toIntOrNull()
+        }
+        list += "/proc/gpufreq/gpufreq_var_dump" to gpufreqLoading
+        // Any devfreq node that looks like a GPU
+        runCatching {
+            File("/sys/class/devfreq").listFiles()
+                ?.filter { d -> listOf("gpu", "kgsl", "mali", "g3d").any { d.name.contains(it, true) } }
+                ?.forEach { d ->
+                    list += File(d, "load").path to atFreq
+                    list += File(d, "gpu_load").path to firstInt
+                }
+        }
+        return list
     }
 
     /**

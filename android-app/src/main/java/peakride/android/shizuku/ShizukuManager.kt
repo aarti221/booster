@@ -26,7 +26,7 @@ data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String
 object ShizukuManager {
     const val REQUEST_CODE = 1001
     /** Bump whenever IPeakShell or PeakShellService changes so Shizuku restarts the old service. */
-    private const val SERVICE_VERSION = 5
+    private const val SERVICE_VERSION = 6
     private const val BIND_TIMEOUT_MS = 8000L
 
     private var appContext: Context? = null
@@ -34,6 +34,12 @@ object ShizukuManager {
     @Volatile private var shellBinding: Boolean = false
     @Volatile private var bindStartedAt: Long = 0L
     private var listenersAdded = false
+
+    /** Bumped whenever the shell service connects or disconnects, so the UI can re-scan capabilities. */
+    val shellState = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Where the last GPU reading came from ("estimate:..." when it is not a real load counter). */
+    @Volatile var gpuSource: String? = null
 
     /** Last reason the Shizuku handshake or shell service failed. Shown in the terminal screen. */
     @Volatile
@@ -49,6 +55,7 @@ object ShizukuManager {
                 capabilityMatrix["shizuku.shell"] = if (shellReady) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE
                 capabilityMatrix["telemetry.gfxinfo"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
             }
+            shellState.value = shellState.value + 1
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -58,6 +65,7 @@ object ShizukuManager {
                 capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
                 capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.UNAVAILABLE
             }
+            shellState.value = shellState.value + 1
         }
 
         override fun onBindingDied(name: ComponentName?) {
@@ -155,6 +163,15 @@ object ShizukuManager {
         }
     }
 
+    /** Block (call off the main thread) until the shell service connects or the timeout passes. */
+    fun awaitShell(timeoutMs: Long): Boolean {
+        val end = SystemClock.elapsedRealtime() + timeoutMs
+        while (!shellReady && SystemClock.elapsedRealtime() < end) {
+            try { Thread.sleep(100) } catch (_: InterruptedException) { break }
+        }
+        return shellReady
+    }
+
     /** True only when the shell user service is connected and alive. */
     val shellReady: Boolean
         get() = shellBinder?.isBinderAlive == true
@@ -178,7 +195,7 @@ object ShizukuManager {
     }
 
 
-    /** GPU busy percentage (Adreno kgsl) through the shell service; stdout is "gpu.percent=N". */
+    /** GPU busy percentage through the shell service (tries several vendor sources); stdout is "gpu.percent=N" plus "gpu.source=<path>". */
     fun readGpuBusy(): ShellResult? = callDiagnostic("gpu.busy", "")
 
     /** SurfaceFlinger frame timestamps for a game layer; used when gfxinfo has no data. */

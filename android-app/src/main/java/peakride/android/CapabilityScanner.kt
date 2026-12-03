@@ -67,7 +67,13 @@ object CapabilityScanner {
         caps += Capability("graphics.opengles", "OpenGL ES", CapabilityState.SUPPORTED, Build.VERSION.SDK_INT.toString())
         // Game Mode API (Android 12+/API31); runtime check, never assume
         val gameModeSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val shizukuVerified = runCatching { peakride.android.shizuku.ShizukuManager.verifyService() }.getOrDefault(false)
+        // Permission + binder is not enough: the shell user service must actually be connected.
+        // Give a freshly requested bind a few seconds (this runs off the main thread); the UI also
+        // re-scans when the service connects, so a slow start corrects itself.
+        val shizukuVerified = runCatching {
+            peakride.android.shizuku.ShizukuManager.verifyService() &&
+                peakride.android.shizuku.ShizukuManager.awaitShell(4000L)
+        }.getOrDefault(false)
         caps += Capability("gamemode", "Android Game Mode", if (gameModeSupported && shizukuVerified) CapabilityState.SUPPORTED else if (gameModeSupported) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE, reason = if (shizukuVerified) "verified Shizuku shell backend" else "Game Mode control requires API 31+ plus a verified elevated backend")
         caps += Capability("appstandby", "Active standby bucket", if (shizukuVerified) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE, reason = "requires verified Shizuku/ADB shell")
         // thermal (API 29+)
@@ -103,8 +109,8 @@ object CapabilityScanner {
         }.getOrNull()
         val gpuName = readGpuRenderer()
         // Shizuku/root: honest, no fake
-        val shizukuState = if (shizukuVerified) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
-        caps += Capability("shizuku", "Shizuku", shizukuState, reason = "verified service access is diagnostic-only; no performance controls are enabled")
+        val shizukuState = if (shizukuVerified) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE
+        caps += Capability("shizuku", "Shizuku", shizukuState, reason = if (shizukuVerified) "shell service connected" else (peakride.android.shizuku.ShizukuManager.lastError ?: "Shizuku service not connected"))
         val rootState = runCatching { peakride.android.root.RootManager.detect() }
             .getOrDefault(CapabilityState.UNAVAILABLE)
         caps += Capability("root", "Root", rootState, reason = "optional root control backend is not implemented")

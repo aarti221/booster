@@ -35,7 +35,7 @@ object AndroidTelemetryCollector {
             frameStutterCount = frames?.stutterCount,
             frameDataAvailable = frames != null,
             cpuUtilPercent = readCpuUtil(),
-            gpuUtilPercent = readGpuUtil(), // Adreno kgsl counters, shell-readable only (Shizuku).
+            gpuUtilPercent = readGpuUtil(), // Tries Adreno/Mali/MediaTek/devfreq sources via Shizuku shell.
             cpuFreqMhz = sensors.cpuFreqMhz,
             gpuFreqMhz = sensors.gpuFreqMhz,
             ramUsedBytes = mem.totalMem - mem.availMem,
@@ -118,6 +118,8 @@ object AndroidTelemetryCollector {
     private fun readGpuUtil(): Double? = try {
         val r = peakride.android.shizuku.ShizukuManager.readGpuBusy()
         if (r?.ok == true) {
+            peakride.android.shizuku.ShizukuManager.gpuSource =
+                Regex("gpu\\.source=(.+)").find(r.stdout)?.groupValues?.get(1)?.trim()
             Regex("gpu\\.percent=(\\d+)").find(r.stdout)?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.0, 100.0)
         } else null
     } catch (_: Exception) { null }

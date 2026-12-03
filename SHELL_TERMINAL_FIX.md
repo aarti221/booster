@@ -27,3 +27,14 @@ Changes
   reports "verified" only when the system confirms it.
 - Overlay shows a red "THERMAL LIMITING" banner when Android reports thermal status 2 or higher.
 - Shell service version 5.
+
+## Round 3: Shizuku status + GPU sources
+- Device screen showed Shizuku "Unavailable" while the shell was connected: the capability scan ran once at
+  launch and only checked permission+binder. It now waits (up to 4 s, off the main thread) for the shell
+  service and re-scans automatically whenever the service connects/disconnects (`ShizukuManager.shellState`).
+  Shizuku, Game Mode and Active standby rows now follow the real shell state.
+- GPU load: `PeakShellService.readGpuBusy()` tries Adreno, Samsung, Mali, MediaTek and devfreq counters.
+  If none is readable it falls back to ESTIMATES (`gpu.source=estimate:trans_stat` = time above lowest GPU
+  frequency since last sample; `estimate:frequency` = current frequency position). Estimates are labelled
+  in `ShizukuManager.gpuSource`, never reported as a measured counter.
+- Shell service version 6 (forces Shizuku to restart the old service).
