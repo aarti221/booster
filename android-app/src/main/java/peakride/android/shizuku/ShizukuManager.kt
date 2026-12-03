@@ -26,7 +26,7 @@ data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String
 object ShizukuManager {
     const val REQUEST_CODE = 1001
     /** Bump whenever IPeakShell or PeakShellService changes so Shizuku restarts the old service. */
-    private const val SERVICE_VERSION = 4
+    private const val SERVICE_VERSION = 5
     private const val BIND_TIMEOUT_MS = 8000L
 
     private var appContext: Context? = null
@@ -185,6 +185,38 @@ object ShizukuManager {
     fun readSurfaceLatency(packageName: String): ShellResult? {
         if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
         return callDiagnostic("sf.latency", packageName)
+    }
+
+    /** Frequencies, temperatures and disk counters as "key=value" lines. */
+    fun readSensors(): ShellResult? = callDiagnostic("sensors", "")
+
+    /**
+     * Apply the performance profile, then ask the system what it actually holds now. A command
+     * that exits 0 is not proof the setting stuck, so every line says verified or not.
+     */
+    fun applyAndVerifyBoost(pkg: String): String {
+        if (!shellReady) return "Shell service not connected"
+        val parts = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 31) {
+            val set = applyPerformanceOperation("gamemode.performance", pkg)
+            val back = callDiagnostic("gamemode.get", pkg)?.output?.trim().orEmpty()
+            parts += when {
+                set?.ok != true -> "Game Mode: rejected (${set?.output?.trim()?.take(60).orEmpty()})"
+                back.contains("performance", ignoreCase = true) || Regex("\\b2\\b").containsMatchIn(back) ->
+                    "Game Mode: PERFORMANCE (verified)"
+                back.isBlank() -> "Game Mode: accepted (could not read back)"
+                else -> "Game Mode: accepted, but system reports \"${back.take(40)}\""
+            }
+        }
+        val set = applyPerformanceOperation("standby.active", pkg)
+        val bucket = callDiagnostic("standby.get", pkg)?.stdout?.trim()?.toIntOrNull()
+        parts += when {
+            set?.ok != true -> "Standby: rejected"
+            bucket == 10 -> "Standby: ACTIVE (verified)"
+            bucket != null -> "Standby: accepted, system reports bucket $bucket"
+            else -> "Standby: accepted (could not read back)"
+        }
+        return parts.joinToString(" · ")
     }
 
     /** Average fps from SurfaceFlinger TimeStats (works where `--latency` was removed). */

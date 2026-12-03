@@ -136,14 +136,7 @@ fun LandscapeGameCenterScreen(
                         // Apply only allowlisted operations; each result is reported honestly.
                         scope.launch {
                             boostBusy = true
-                            val results = withContext(Dispatchers.IO) {
-                            val gameMode = if (Build.VERSION.SDK_INT >= 31) ShizukuManager.applyPerformanceOperation("gamemode.performance", target.packageOrExecutable) else null
-                            val standby = ShizukuManager.applyPerformanceOperation("standby.active", target.packageOrExecutable)
-                            buildList {
-                                if (Build.VERSION.SDK_INT >= 31) add("Game Mode: ${if (gameMode?.ok == true) "applied" else "unavailable/failed"}")
-                                add("Standby: ${if (standby?.ok == true) "applied" else "unavailable/failed"}")
-                            }.joinToString(" · ")
-                            }
+                            val results = withContext(Dispatchers.IO) { ShizukuManager.applyAndVerifyBoost(target.packageOrExecutable) }
                             boostState = results
                             boostBusy = false
                         }

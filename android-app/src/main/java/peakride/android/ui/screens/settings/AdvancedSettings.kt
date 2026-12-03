@@ -45,6 +45,12 @@ fun AdvancedSettings(modifier: Modifier = Modifier) {
         "gpuUtilPercent" to snapshot.gpuUtilPercent?.toString(),
         "batteryTempC" to snapshot.batteryTempC?.toString(),
         "refreshRateHz" to snapshot.refreshRateHz?.toString(),
+        "cpuFreqMhz" to snapshot.cpuFreqMhz?.toString(),
+        "gpuFreqMhz" to snapshot.gpuFreqMhz?.toString(),
+        "cpuTempC" to snapshot.cpuTempC?.toString(),
+        "gpuTempC" to snapshot.gpuTempC?.toString(),
+        "skinTempC" to snapshot.skinTempC?.toString(),
+        "storageIoBytesPerSec" to snapshot.storageIoBytesPerSec?.toString(),
         "pingMs" to snapshot.pingMs?.toString()
     )
     val presentFields = fields.count { it.second != null }

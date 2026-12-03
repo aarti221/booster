@@ -19,3 +19,11 @@ Changes
 - AndroidTelemetryCollector: GPU util from kgsl counters.
 - AdvancedSettings: badge now reflects the real service state.
 - New Settings -> Shell Terminal screen (disabled until armed).
+
+## Round 2: sensors, verified boost, thermal overlay
+- New service op `sensors`: CPU/GPU frequency, CPU/GPU/skin temperatures (thermal zones), disk throughput.
+  Values show in the Performance diagnostics list and the overlay (CPU TEMP, GPU TEMP, CPU CLK, GPU CLK).
+- Boost now reads back game mode (`cmd game mode <pkg>`) and standby bucket (`am get-standby-bucket`) and
+  reports "verified" only when the system confirms it.
+- Overlay shows a red "THERMAL LIMITING" banner when Android reports thermal status 2 or higher.
+- Shell service version 5.

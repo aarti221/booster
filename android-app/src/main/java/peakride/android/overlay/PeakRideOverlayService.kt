@@ -164,8 +164,23 @@ class PeakRideOverlayService : Service() {
             Triple("GPU", t.gpuUtilPercent?.let { String.format(Locale.US, "%.0f%%", it) }, "overlay.gpu"),
             Triple("RAM", t.ramUsedBytes?.let { String.format(Locale.US, "%.1f GB", it / 1e9) }, "overlay.ram"),
             Triple("TEMP", t.batteryTempC?.let { String.format(Locale.US, "%.1f°C", it) }, "overlay.temp"),
+            Triple("CPU TEMP", t.cpuTempC?.let { String.format(Locale.US, "%.0f°C", it) }, "overlay.cputemp"),
+            Triple("GPU TEMP", t.gpuTempC?.let { String.format(Locale.US, "%.0f°C", it) }, "overlay.gputemp"),
+            Triple("CPU CLK", t.cpuFreqMhz?.let { String.format(Locale.US, "%.0f MHz", it) }, "overlay.cpuclk"),
+            Triple("GPU CLK", t.gpuFreqMhz?.let { String.format(Locale.US, "%.0f MHz", it) }, "overlay.gpuclk"),
             Triple("REFRESH", t.refreshRateHz?.let { String.format(Locale.US, "%.0f Hz", it) }, "overlay.refresh")
         )
+        // Platform thermal status 2+ means the system is already limiting performance.
+        if ((t.thermalSeverity ?: 0) >= 2) {
+            target.addView(TextView(this).apply {
+                text = "⚠ THERMAL LIMITING"
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setPadding(12, 6, 12, 6)
+                background = rounded(Color.argb(200, 190, 50, 50), 12f, Color.TRANSPARENT)
+            }, LinearLayout.LayoutParams(-1, 34).apply { bottomMargin = 4 })
+        }
         rows.forEach { (label, value, key) ->
             if (SettingsStore.getBoolean(this, "overlay.overlay", true) &&
                 SettingsStore.getBoolean(this, key, true)) {

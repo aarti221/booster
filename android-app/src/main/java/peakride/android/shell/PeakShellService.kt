@@ -30,6 +30,10 @@ class PeakShellService : IPeakShell.Stub() {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     return surfaceFlingerLatency(argument)
                 }
+                "sensors" -> {
+                    require(argument.isEmpty()) { "Unexpected argument" }
+                    return readSensors()
+                }
                 "sf.fps" -> {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     return timeStatsFps(argument)
@@ -44,6 +48,8 @@ class PeakShellService : IPeakShell.Stub() {
                     require(argument.isEmpty()) { "Unexpected argument" }
                     arrayOf("cat", "/proc/stat")
                 }
+                "gamemode.get" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", argument) }
+                "standby.get" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("am", "get-standby-bucket", argument) }
                 "gamemode.performance" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", "performance", argument) }
                 "gamemode.standard" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", "standard", argument) }
                 "standby.active" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("am", "set-standby-bucket", argument, "active") }
@@ -112,6 +118,54 @@ class PeakShellService : IPeakShell.Stub() {
      * Android 16 prints layers as "RequestedLayerState{name#id parentId=.. z=..}". Older versions
      * print the bare name. `--latency` needs the bare name, so strip the wrapper.
      */
+    private fun readLong(path: String): Long? =
+        runCatching { File(path).readText().trim().toLongOrNull() }.getOrNull()
+
+    /**
+     * One pass over the sysfs/procfs sensors the shell user can read. Output is "key=value" lines.
+     * Only values that were actually read are emitted; nothing is estimated.
+     */
+    private fun readSensors(): String {
+        val out = StringBuilder()
+
+        val freqs = (0 until 16).mapNotNull { readLong("/sys/devices/system/cpu/cpu$it/cpufreq/scaling_cur_freq") }
+        if (freqs.isNotEmpty()) out.append("cpu.freq.max.khz=${freqs.max()}\n")
+
+        val gpuHz = readLong("/sys/class/kgsl/kgsl-3d0/gpuclk")
+            ?: readLong("/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq")
+        if (gpuHz != null && gpuHz > 0L) out.append("gpu.freq.hz=$gpuHz\n")
+
+        var cpuT: Double? = null
+        var gpuT: Double? = null
+        var skinT: Double? = null
+        File("/sys/class/thermal").listFiles()?.filter { it.name.startsWith("thermal_zone") }?.forEach { zone ->
+            val type = runCatching { File(zone, "type").readText().trim().lowercase() }.getOrNull() ?: return@forEach
+            val raw = readLong("${zone.path}/temp") ?: return@forEach
+            val c = if (kotlin.math.abs(raw) >= 1000L) raw / 1000.0 else raw.toDouble()
+            if (c < 5.0 || c > 120.0) return@forEach
+            when {
+                type.contains("gpu") -> gpuT = maxOf(gpuT ?: c, c)
+                type.startsWith("cpu") || type.contains("cpuss") || type.contains("cpu-") -> cpuT = maxOf(cpuT ?: c, c)
+                type.contains("skin") || type.contains("quiet") || type.contains("case") || type.contains("xo-therm") ->
+                    skinT = maxOf(skinT ?: c, c)
+            }
+        }
+        cpuT?.let { out.append("cpu.temp=$it\n") }
+        gpuT?.let { out.append("gpu.temp=$it\n") }
+        skinT?.let { out.append("skin.temp=$it\n") }
+
+        // Whole-disk sectors read + written (512 B each). The app turns two samples into bytes/s.
+        val sectors = runCatching {
+            File("/proc/diskstats").readLines().mapNotNull { line ->
+                val p = line.trim().split(Regex("\\s+"))
+                if (p.size > 9 && p[2] in DISKS) (p[5].toLongOrNull() ?: 0L) + (p[9].toLongOrNull() ?: 0L) else null
+            }.sum()
+        }.getOrNull()
+        if (sectors != null && sectors > 0L) out.append("disk.sectors=$sectors\n")
+
+        return if (out.isEmpty()) encode(1, "", "No sensors readable") else encode(0, out.toString(), "")
+    }
+
     private fun layerName(line: String): String {
         var s = line.trim()
         if (s.startsWith("RequestedLayerState{")) s = s.removePrefix("RequestedLayerState{").removeSuffix("}")
@@ -184,6 +238,7 @@ class PeakShellService : IPeakShell.Stub() {
         const val EXEC_TIMEOUT_MS = 5000L
         const val TERMINAL_TIMEOUT_MS = 20000L
         const val MAX_OUTPUT = 64 * 1024
+        private val DISKS = setOf("sda", "sdb", "mmcblk0", "nvme0n1")
         private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
     }
 }

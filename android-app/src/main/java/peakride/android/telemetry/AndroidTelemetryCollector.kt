@@ -26,6 +26,7 @@ object AndroidTelemetryCollector {
         val network = NetworkProbe.sample()
         // Frame data comes only from a real gfxinfo read through Shizuku. No estimates.
         val frames = FrameStatsCollector.collect(gamePackage)
+        val sensors = readSensors()
         return TelemetrySnapshot(
             fps = frames?.averageFps,
             frameTimeMs = frames?.medianFrameMs,
@@ -35,22 +36,22 @@ object AndroidTelemetryCollector {
             frameDataAvailable = frames != null,
             cpuUtilPercent = readCpuUtil(),
             gpuUtilPercent = readGpuUtil(), // Adreno kgsl counters, shell-readable only (Shizuku).
-            cpuFreqMhz = null,
-            gpuFreqMhz = null,
+            cpuFreqMhz = sensors.cpuFreqMhz,
+            gpuFreqMhz = sensors.gpuFreqMhz,
             ramUsedBytes = mem.totalMem - mem.availMem,
             ramTotalBytes = mem.totalMem,
             batteryPercent = battery.percent,
             batteryTempC = battery.tempC,
             charging = battery.charging,
             thermalSeverity = readThermalSeverity(context),
-            cpuTempC = null,  // Per-sensor temps need privileged access.
-            gpuTempC = null,
-            skinTempC = null,
+            cpuTempC = sensors.cpuTempC,
+            gpuTempC = sensors.gpuTempC,
+            skinTempC = sensors.skinTempC,
             pingMs = network.first,
             jitterMs = network.second,
             packetLossPercent = network.third,
             refreshRateHz = readRefreshRate(context),
-            storageIoBytesPerSec = null,
+            storageIoBytesPerSec = sensors.ioBytesPerSec,
             backgroundLoadPercent = null,
             touchActive = false
         )
@@ -120,6 +121,45 @@ object AndroidTelemetryCollector {
             Regex("gpu\\.percent=(\\d+)").find(r.stdout)?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.0, 100.0)
         } else null
     } catch (_: Exception) { null }
+
+    private data class Sensors(
+        val cpuFreqMhz: Double? = null,
+        val gpuFreqMhz: Double? = null,
+        val cpuTempC: Double? = null,
+        val gpuTempC: Double? = null,
+        val skinTempC: Double? = null,
+        val ioBytesPerSec: Long? = null
+    )
+
+    private var previousDisk: Pair<Long, Long>? = null
+
+    /** Frequencies, per-sensor temperatures and disk throughput read by the Shizuku shell service. */
+    private fun readSensors(): Sensors {
+        val r = try { peakride.android.shizuku.ShizukuManager.readSensors() } catch (_: Exception) { null }
+        if (r?.ok != true) return Sensors()
+        val m = r.stdout.lineSequence().mapNotNull { line ->
+            val i = line.indexOf('=')
+            if (i > 0) line.substring(0, i) to line.substring(i + 1).trim() else null
+        }.toMap()
+        val sectors = m["disk.sectors"]?.toLongOrNull()
+        val now = android.os.SystemClock.elapsedRealtime()
+        var io: Long? = null
+        if (sectors != null) {
+            val prev = previousDisk
+            if (prev != null && sectors >= prev.first && now > prev.second) {
+                io = (sectors - prev.first) * 512L * 1000L / (now - prev.second)
+            }
+            previousDisk = sectors to now
+        }
+        return Sensors(
+            cpuFreqMhz = m["cpu.freq.max.khz"]?.toDoubleOrNull()?.div(1000.0),
+            gpuFreqMhz = m["gpu.freq.hz"]?.toDoubleOrNull()?.div(1_000_000.0),
+            cpuTempC = m["cpu.temp"]?.toDoubleOrNull(),
+            gpuTempC = m["gpu.temp"]?.toDoubleOrNull(),
+            skinTempC = m["skin.temp"]?.toDoubleOrNull(),
+            ioBytesPerSec = io
+        )
+    }
 
     private var previousCpu: Pair<Long, Long>? = null
 
