@@ -57,7 +57,7 @@ private val QUICK_COMMANDS = listOf(
     "cat /sys/class/kgsl/kgsl-3d0/gpubusy",
     "dumpsys SurfaceFlinger --list",
     "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'",
-    "cmd game list-modes "
+    "dumpsys activity activities | grep topResumedActivity"
 )
 
 /**

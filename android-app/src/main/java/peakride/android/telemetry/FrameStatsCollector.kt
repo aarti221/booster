@@ -15,15 +15,44 @@ data class FrameStats(
 object FrameStatsCollector {
     private val SAFE_PACKAGE = Regex("[A-Za-z0-9_.]+")
 
+    // Sources that failed are not retried every second: each is a separate shell round trip.
+    private val retryAt = mutableMapOf<String, Long>()
+    private const val BACKOFF_MS = 20_000L
+
+    private inline fun attempt(source: String, block: () -> FrameStats?): FrameStats? {
+        val now = System.currentTimeMillis()
+        if ((retryAt[source] ?: 0L) > now) return null
+        val result = block()
+        if (result == null) retryAt[source] = now + BACKOFF_MS else retryAt.remove(source)
+        return result
+    }
+
     fun collect(packageName: String?): FrameStats? {
         if (packageName.isNullOrBlank() || !SAFE_PACKAGE.matches(packageName)) return null
-        // gfxinfo only sees frames drawn by the HWUI UI toolkit. Games draw to their own surface,
-        // so it usually returns nothing for them; SurfaceFlinger is the fallback that sees them.
-        val gfx = ShizukuManager.readFrameStats(packageName)
-        if (gfx?.ok == true) parse(gfx.stdout)?.let { return it }
-        val sf = ShizukuManager.readSurfaceLatency(packageName) ?: return null
-        if (!sf.ok) return null
-        return parseSurfaceFlinger(sf.stdout)
+        // 1) gfxinfo only sees frames drawn by HWUI (normal UI). Games draw to their own surface.
+        attempt("gfxinfo") {
+            ShizukuManager.readFrameStats(packageName)?.takeIf { it.ok }?.let { parse(it.stdout) }
+        }?.let { return it }
+        // 2) SurfaceFlinger per-layer latency table (percentiles, stutter). Gone on some builds.
+        attempt("latency") {
+            ShizukuManager.readSurfaceLatency(packageName)?.takeIf { it.ok }?.let { parseSurfaceFlinger(it.stdout) }
+        }?.let { return it }
+        // 3) SurfaceFlinger TimeStats frame counter: average fps only. Not backed off, because its
+        //    first call is always a warm-up and it is a single cheap call.
+        return ShizukuManager.readSurfaceFps(packageName)?.takeIf { it.ok }?.let { parseFpsLine(it.stdout) }
+    }
+
+    fun parseFpsLine(output: String): FrameStats? {
+        val fps = Regex("fps=([0-9.]+)").find(output)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+        if (fps <= 0.0 || fps > 1000.0) return null
+        return FrameStats(
+            frameCount = 0,
+            medianFrameMs = 1000.0 / fps,
+            onePercentLowMs = null,
+            pointOnePercentLowMs = null,
+            stutterCount = null,
+            averageFps = fps
+        )
     }
 
     /** Accepts AOSP/OEM header spellings: FrameCompleted, Frame Completed, Frame_Completed. */

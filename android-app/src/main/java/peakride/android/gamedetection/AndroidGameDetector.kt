@@ -60,11 +60,18 @@ class AndroidGameDetector(private val context: Context) : GameDetector {
         "libcocos2dcpp.so", "libcocos.so", "libgodot_android.so", "libGameActivity.so", "libAkSoundEngine.so"
     )
 
+    // Foreground tracking is incremental. The old code only looked at the last 15 s of events, so a
+    // game that had been in the foreground for longer than that was reported as "no game".
+    private var trackedForeground: String? = null
+    private var lastEventQuery = 0L
+
     override fun currentForegroundGame(): GameProfile? {
         if (!hasUsageAccess()) return null
         val usageStats = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
         val now = System.currentTimeMillis()
-        val events = usageStats.queryEvents(now - FOREGROUND_WINDOW_MS, now) ?: return null
+        val from = if (lastEventQuery == 0L) now - INITIAL_WINDOW_MS else lastEventQuery - 2_000L
+        val events = usageStats.queryEvents(from, now) ?: return null
+        lastEventQuery = now
 
         val resumedType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             UsageEvents.Event.ACTIVITY_RESUMED
@@ -72,18 +79,24 @@ class AndroidGameDetector(private val context: Context) : GameDetector {
             @Suppress("DEPRECATION")
             UsageEvents.Event.MOVE_TO_FOREGROUND
         }
+        val pausedType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            UsageEvents.Event.ACTIVITY_PAUSED
+        } else {
+            @Suppress("DEPRECATION")
+            UsageEvents.Event.MOVE_TO_BACKGROUND
+        }
 
-        var foregroundPackage: String? = null
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == resumedType) {
-                foregroundPackage = event.packageName
+            when (event.eventType) {
+                resumedType -> trackedForeground = event.packageName
+                pausedType -> if (event.packageName == trackedForeground) trackedForeground = null
             }
         }
 
-        val pkg = foregroundPackage ?: return null
-        if (!isGame(pkg)) return null
+        val pkg = trackedForeground ?: return null
+        if (pkg == context.packageName || !isGame(pkg)) return null
         return GameProfile(name = gameName(pkg), packageOrExecutable = pkg)
     }
 
@@ -189,6 +202,6 @@ class AndroidGameDetector(private val context: Context) : GameDetector {
     }
 
     private companion object {
-        const val FOREGROUND_WINDOW_MS = 15_000L
+        const val INITIAL_WINDOW_MS = 6 * 60 * 60 * 1000L
     }
 }

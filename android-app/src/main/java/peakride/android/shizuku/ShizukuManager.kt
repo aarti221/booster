@@ -26,7 +26,7 @@ data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String
 object ShizukuManager {
     const val REQUEST_CODE = 1001
     /** Bump whenever IPeakShell or PeakShellService changes so Shizuku restarts the old service. */
-    private const val SERVICE_VERSION = 2
+    private const val SERVICE_VERSION = 4
     private const val BIND_TIMEOUT_MS = 8000L
 
     private var appContext: Context? = null
@@ -185,6 +185,12 @@ object ShizukuManager {
     fun readSurfaceLatency(packageName: String): ShellResult? {
         if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
         return callDiagnostic("sf.latency", packageName)
+    }
+
+    /** Average fps from SurfaceFlinger TimeStats (works where `--latency` was removed). */
+    fun readSurfaceFps(packageName: String): ShellResult? {
+        if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
+        return callDiagnostic("sf.fps", packageName)
     }
 
     /** Developer terminal. Free-form `sh -c` in the Shizuku service. Null when the service is down. */

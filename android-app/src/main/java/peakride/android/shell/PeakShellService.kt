@@ -2,6 +2,7 @@ package peakride.android.shell
 
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -28,6 +29,10 @@ class PeakShellService : IPeakShell.Stub() {
                 "sf.latency" -> {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     return surfaceFlingerLatency(argument)
+                }
+                "sf.fps" -> {
+                    require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
+                    return timeStatsFps(argument)
                 }
             }
             val command = when (operation) {
@@ -84,12 +89,69 @@ class PeakShellService : IPeakShell.Stub() {
     private fun surfaceFlingerLatency(pkg: String): String {
         val list = run(arrayOf("dumpsys", "SurfaceFlinger", "--list"), EXEC_TIMEOUT_MS)
         if (list.exit != 0) return encode(list)
-        val layers = list.out.lineSequence().map { it.trim() }.filter { it.contains(pkg) }.toList()
-        val layer = layers.firstOrNull { it.startsWith("SurfaceView") && !it.contains("Background") }
-            ?: layers.firstOrNull { !it.contains("Background") && !it.startsWith("Bounds") }
-            ?: return encode(1, "", "No SurfaceFlinger layer found for $pkg (is the game in the foreground?)")
-        val lat = run(arrayOf("dumpsys", "SurfaceFlinger", "--latency", layer), EXEC_TIMEOUT_MS)
-        return encode(lat.exit, "LAYER=$layer\n${lat.out}", lat.err)
+        val layers = list.out.lineSequence().map { layerName(it) }
+            .filter { it.contains(pkg) && !it.contains("Background") && !it.startsWith("Bounds") }
+            .toList()
+        if (layers.isEmpty()) return encode(1, "", "No SurfaceFlinger layer found for $pkg (is the game in the foreground?)")
+        // BLAST (Android 12+) layers carry the real timestamps; the plain SurfaceView parent is empty.
+        val candidates = (layers.filter { it.startsWith("SurfaceView") && it.contains("BLAST") } +
+            layers.filter { it.startsWith("SurfaceView") } + layers).distinct().take(4)
+        var last: Raw? = null
+        var lastLayer = ""
+        for (layer in candidates) {
+            val lat = run(arrayOf("dumpsys", "SurfaceFlinger", "--latency", layer), EXEC_TIMEOUT_MS)
+            last = lat
+            lastLayer = layer
+            val rows = lat.out.lineSequence().count { it.trim().split(Regex("\\s+")).size >= 3 }
+            if (lat.exit == 0 && rows >= 3) return encode(0, "LAYER=$layer\n${lat.out}", lat.err)
+        }
+        return encode(last?.exit ?: 1, "LAYER=$lastLayer\n${last?.out.orEmpty()}", last?.err ?: "No latency data")
+    }
+
+    /**
+     * Android 16 prints layers as "RequestedLayerState{name#id parentId=.. z=..}". Older versions
+     * print the bare name. `--latency` needs the bare name, so strip the wrapper.
+     */
+    private fun layerName(line: String): String {
+        var s = line.trim()
+        if (s.startsWith("RequestedLayerState{")) s = s.removePrefix("RequestedLayerState{").removeSuffix("}")
+        for (marker in listOf(" parentId=", " relativeParentId=", " z=")) {
+            val i = s.indexOf(marker)
+            if (i >= 0) s = s.substring(0, i)
+        }
+        return s.trim()
+    }
+
+    private var timeStatsEnabled = false
+    private var timeStatsClearedAt = 0L
+
+    /**
+     * Fallback for builds where `--latency` is gone: SurfaceFlinger TimeStats counts presented
+     * frames per layer. Each call dumps and clears, so frames / elapsed time = average fps.
+     * The first call only enables and clears, so it reports "warming up".
+     */
+    @Synchronized
+    private fun timeStatsFps(pkg: String): String {
+        val args = arrayOf("dumpsys", "SurfaceFlinger", "--timestats")
+        if (!timeStatsEnabled) {
+            run(args + "-enable", EXEC_TIMEOUT_MS)
+            run(args + arrayOf("-dump", "-clear", "-maxlayers", "50"), EXEC_TIMEOUT_MS)
+            timeStatsEnabled = true
+            timeStatsClearedAt = SystemClock.elapsedRealtime()
+            return encode(1, "", "TimeStats warming up")
+        }
+        val dump = run(args + arrayOf("-dump", "-clear", "-maxlayers", "50"), EXEC_TIMEOUT_MS)
+        val now = SystemClock.elapsedRealtime()
+        val seconds = (now - timeStatsClearedAt) / 1000.0
+        timeStatsClearedAt = now
+        if (dump.exit != 0) return encode(dump)
+        val frames = dump.out.split("layerName = ").drop(1)
+            .filter { it.lineSequence().first().contains(pkg) }
+            .mapNotNull { Regex("totalFrames = (\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+            .maxOrNull()
+            ?: return encode(1, "", "No TimeStats layer for $pkg")
+        if (seconds < 0.5) return encode(1, "", "TimeStats interval too short")
+        return encode(0, "fps=${frames / seconds}\nseconds=$seconds", "")
     }
 
     private fun run(command: Array<String>, timeoutMs: Long): Raw {
