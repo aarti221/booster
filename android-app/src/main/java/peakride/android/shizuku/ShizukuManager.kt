@@ -264,6 +264,7 @@ object ShizukuManager {
         val ctx = appContext ?: return null
         return Shizuku.UserServiceArgs(ComponentName(ctx.packageName, PeakShellService::class.java.name))
             .daemon(false)
+            .processNameSuffix("shell")
             .tag("peakride-shell")
             .version(SERVICE_VERSION)
     }
