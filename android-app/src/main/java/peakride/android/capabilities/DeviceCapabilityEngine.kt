@@ -25,7 +25,7 @@ class DeviceCapabilityEngine(private val context: Context) {
     fun inspect(): DeviceCompatibilityReport {
         val now = System.currentTimeMillis()
         val pm = app.packageManager
-        val inputIds = InputDevice.getDeviceIds()
+        val inputIds = InputDevice.getDeviceIds().toList()
         val devices = inputIds.toList().mapNotNull { InputDevice.getDevice(it) }.filterNot { it.isVirtual }
         val hasKeyboard = devices.any { it.keyboardType != InputDevice.KEYBOARD_TYPE_NONE || hasSource(it, InputDevice.SOURCE_KEYBOARD) }
         val hasMouse = devices.any { hasSource(it, InputDevice.SOURCE_MOUSE) }
