@@ -1,5 +1,6 @@
 import android.media.MediaPlayer
 import android.graphics.Bitmap
+import android.graphics.Canvas
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween

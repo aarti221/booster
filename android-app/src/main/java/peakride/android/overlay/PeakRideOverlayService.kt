@@ -1,12 +1,5 @@
 package peakride.android.overlay
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
-import android.content.Intent
-import android.content.Context
-import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -42,11 +35,8 @@ class PeakRideOverlayService : Service() {
             telemetryHandler.post {
                 val reading = runCatching { LiveMetrics.read(applicationContext) }.getOrNull()
                 if (reading != null) handler.post {
-                    if (!isDestroyed) {
-                        LiveMetrics.publish(reading)
-                        if (expanded) refreshMetrics()
-                    }
-                }
+                LiveMetrics.publish(reading)
+                if (expanded) refreshMetrics()
             }
             handler.postDelayed(this, 1000L)
         }
