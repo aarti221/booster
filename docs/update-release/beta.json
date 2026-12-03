@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "2.3.0",
-  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.3.0/Nexos-2.3.0.apk",
-  "sha256": "531f35867d81733836881af7bdffb489a2cd4cacece308dbb19d472fe88fc9dc",
-  "changelog": "Nexos 2.3.0: real measured background-process trim and verified refresh-rate lock through Shizuku, direct sysfs sensor fallbacks when Shizuku is unavailable, corrected whole-disk I/O counters, and the Nexos rename throughout."
+  "versionCode": 10,
+  "versionName": "2.3.1",
+  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.3.1/Nexos-2.3.1.apk",
+  "sha256": "63669618ee41851c82be2f33f07f19f413186504d78acb956257755b74aaf47c",
+  "changelog": "Nexos 2.3.1: engineering baseline merged additively — NEXOS documentation set, electric-blue accent, tagline, plus the 2.3.0 measured boost/sensors features; stable in-app update signing retained."
 }
