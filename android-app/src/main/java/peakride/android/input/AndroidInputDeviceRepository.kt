@@ -16,7 +16,7 @@ class AndroidInputDeviceRepository(context: Context) {
     private val inputManager = context.getSystemService(Context.INPUT_SERVICE) as InputManager
 
     fun connectedDevices(): List<InputDeviceDescriptor> =
-        InputDevice.getDeviceIds().mapNotNull { id ->
+        InputDevice.getDeviceIds().toList().mapNotNull { id ->
             val device = InputDevice.getDevice(id) ?: return@mapNotNull null
             if (device.isVirtual) return@mapNotNull null
             val sources = device.sources

@@ -26,7 +26,7 @@ class DeviceCapabilityEngine(private val context: Context) {
         val now = System.currentTimeMillis()
         val pm = app.packageManager
         val inputIds = InputDevice.getDeviceIds()
-        val devices = inputIds.mapNotNull { InputDevice.getDevice(it) }.filterNot { it.isVirtual }
+        val devices = inputIds.toList().mapNotNull { InputDevice.getDevice(it) }.filterNot { it.isVirtual }
         val hasKeyboard = devices.any { it.keyboardType != InputDevice.KEYBOARD_TYPE_NONE || hasSource(it, InputDevice.SOURCE_KEYBOARD) }
         val hasMouse = devices.any { hasSource(it, InputDevice.SOURCE_MOUSE) }
         val hasController = devices.any { hasSource(it, InputDevice.SOURCE_GAMEPAD) || hasSource(it, InputDevice.SOURCE_JOYSTICK) }
