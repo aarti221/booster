@@ -250,14 +250,19 @@ class FloatingToolsManager(private val context: Context) {
         return runCatching {
             val tokens = Regex("\\d+(?:\\.\\d+)?|[+\\-*/()]").findAll(raw).map { it.value }.toList()
             var pos = 0
-            fun parseExpr(): Double {
-                var v = parseTerm()
-                while (pos < tokens.size && (tokens[pos] == "+" || tokens[pos] == "-")) {
-                    val op = tokens[pos++]
-                    val rhs = parseTerm()
-                    v = if (op == "+") v + rhs else v - rhs
+            var parseExprRef: () -> Double = { 0.0 }
+            fun parseFactor(): Double {
+                if (pos < tokens.size && tokens[pos] == "(") {
+                    pos++
+                    val v = parseExprRef()
+                    if (pos < tokens.size && tokens[pos] == ")") pos++
+                    return v
                 }
-                return v
+                if (pos < tokens.size && tokens[pos] == "-") {
+                    pos++
+                    return -parseFactor()
+                }
+                return tokens[pos++].toDouble()
             }
             fun parseTerm(): Double {
                 var v = parseFactor()
@@ -268,20 +273,16 @@ class FloatingToolsManager(private val context: Context) {
                 }
                 return v
             }
-            fun parseFactor(): Double {
-                if (pos < tokens.size && tokens[pos] == "(") {
-                    pos++
-                    val v = parseExpr()
-                    if (pos < tokens.size && tokens[pos] == ")") pos++
-                    return v
+            parseExprRef = {
+                var v = parseTerm()
+                while (pos < tokens.size && (tokens[pos] == "+" || tokens[pos] == "-")) {
+                    val op = tokens[pos++]
+                    val rhs = parseTerm()
+                    v = if (op == "+") v + rhs else v - rhs
                 }
-                if (pos < tokens.size && tokens[pos] == "-") {
-                    pos++
-                    return -parseFactor()
-                }
-                return tokens[pos++].toDouble()
+                v
             }
-            val result = parseExpr()
+            val result = parseExprRef()
             if (result.isNaN() || result.isInfinite()) null
             else if (result == result.toLong().toDouble()) result.toLong().toString()
             else String.format(java.util.Locale.ROOT, "%.4f", result).trimEnd('0').trimEnd('.')

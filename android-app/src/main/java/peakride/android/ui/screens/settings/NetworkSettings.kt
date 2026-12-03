@@ -59,8 +59,8 @@ fun NetworkSettings(modifier: Modifier = Modifier) {
         )
         Text("Active Transport: $connType", color = Color.AccentPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        GlassSettingToggle("Network Monitoring", "Ping, jitter, packet loss, stability", monitoring) { monitoring = it }
-        GlassSettingToggle("Gaming Network Alerts", "Ping spike / loss alerts", alerts) { alerts = it }
+        GlassSettingToggle("Network Monitoring", "Ping, jitter, packet loss, stability", checked = monitoring, onCheckedChange = { monitoring = it })
+        GlassSettingToggle("Gaming Network Alerts", "Ping spike / loss alerts", checked = alerts, onCheckedChange = { alerts = it })
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = {

@@ -236,6 +236,19 @@ object ShizukuManager {
         return parts.joinToString(" · ")
     }
 
+    /** Restore standard game mode + standby bucket after a boost; returns honest per-step status. */
+    fun restoreBoost(pkg: String): String {
+        if (!shellReady) return "Shell service not connected"
+        val parts = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 31) {
+            val m = applyPerformanceOperation("gamemode.standard", pkg)
+            parts += if (m?.ok == true) "Game Mode: STANDARD (restored)" else "Game Mode: restore failed"
+        }
+        val s = applyPerformanceOperation("standby.active", pkg)
+        parts += if (s?.ok == true) "Standby: working set restored" else "Standby: restore failed"
+        return parts.joinToString(" · ")
+    }
+
     /** Average fps from SurfaceFlinger TimeStats (works where `--latency` was removed). */
     fun readSurfaceFps(packageName: String): ShellResult? {
         if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
