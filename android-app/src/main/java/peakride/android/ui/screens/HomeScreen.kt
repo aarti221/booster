@@ -125,7 +125,7 @@ fun HomeScreen(
     fun launchGame() {
         val target = game
         if (target == null) {
-            launchError = "PeakRide has not detected an active game yet."
+            launchError = "Nexos has not detected an active game yet."
             launchState = GlassButtonState.ERROR
             return
         }
@@ -325,7 +325,7 @@ fun HomeScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     EmptyState(
                         title = "NO ACTIVE GAME",
-                        message = "PeakRide is standing by. Launch a supported game to begin intelligent monitoring.",
+                        message = "Nexos is standing by. Launch a supported game to begin intelligent monitoring.",
                         actionLabel = "Open game library",
                         onAction = { onNavigate(NavDestination.GAMES) },
                         modifier = Modifier.height(if (game == null) 400.dp else 0.dp)
@@ -344,7 +344,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            GlassSection(title = "PeakRide intelligence", subtitle = "Derived from measured bottlenecks") {
+            GlassSection(title = "Nexos intelligence", subtitle = "Derived from measured bottlenecks") {
                 GlassCard(
                     spec = GlassSpec(depth = GlassDepth.FLOATING, glow = 0.30f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp)

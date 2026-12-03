@@ -43,7 +43,7 @@ fun PeakGraph(
     title: String = "LIVE PERFORMANCE",
     unit: String = "FPS",
     accent: Color = PeakColor.AccentPrimary,
-    emptyMessage: String = "Telemetry will appear when PeakRide detects an active game.",
+    emptyMessage: String = "Telemetry will appear when Nexos detects an active game.",
     graphHeight: Int = 132
 ) {
     val current = points.lastOrNull()

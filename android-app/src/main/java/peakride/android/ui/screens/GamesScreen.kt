@@ -153,7 +153,7 @@ fun GamesScreen(modifier: Modifier = Modifier) {
             if (games.isEmpty()) {
                 EmptyState(
                     title = "NO GAMES DETECTED",
-                    message = "PeakRide only lists titles Android reports as games. If a game is installed but " +
+                    message = "Nexos only lists titles Android reports as games. If a game is installed but " +
                         "missing, it simply does not expose a game category on this build.",
                     actionLabel = "SCAN AGAIN",
                     onAction = { refreshToken += 1 }

@@ -113,7 +113,7 @@ fun InputSettings(modifier: Modifier = Modifier) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Gamepad-to-touch mapping, dead-zone tuning and per-game sensitivity " +
-                            "need an accessibility service or root-level injection. PeakRide does not " +
+                            "need an accessibility service or root-level injection. Nexos does not " +
                             "show controls for behaviour it cannot deliver.",
                         color = PeakTokens.Color.TextSecondary,
                         fontSize = 11.sp,

@@ -28,7 +28,7 @@ import java.util.Locale
 class PeakRideOverlayService : Service() {
     private lateinit var wm: WindowManager
     private val handler = Handler(Looper.getMainLooper())
-    private val telemetryThread = HandlerThread("PeakRideOverlayTelemetry").apply { start() }
+    private val telemetryThread = HandlerThread("NexosOverlayTelemetry").apply { start() }
     private val telemetryHandler = Handler(telemetryThread.looper)
     private var root: LinearLayout? = null
     private var panel: LinearLayout? = null
@@ -86,7 +86,7 @@ class PeakRideOverlayService : Service() {
             background = panelBackground()
         }
         val handle = TextView(this).apply {
-            text = "⚡  PEAKRIDE  ·  GAME SPACE"
+            text = "⚡  NEXOS  ·  GAME SPACE"
             textSize = 11f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -127,7 +127,7 @@ class PeakRideOverlayService : Service() {
         target.addView(metricsContainer)
         if (!SettingsStore.getBoolean(this, "overlay.overlay", true)) {
             metricsContainer?.addView(TextView(this).apply {
-                text = "HUD metrics are disabled in PeakRide settings"
+                text = "HUD metrics are disabled in Nexos settings"
                 setTextColor(Color.LTGRAY); textSize = 11f; setPadding(10, 12, 10, 12)
             })
         }
@@ -217,17 +217,17 @@ class PeakRideOverlayService : Service() {
 
     private fun notification(): Notification = if (Build.VERSION.SDK_INT >= 26) {
         Notification.Builder(this, "peakride_overlay")
-            .setContentTitle("PeakRide Game Space")
+            .setContentTitle("Nexos Game Space")
             .setContentText("Floating gaming HUD is active")
             .setSmallIcon(android.R.drawable.ic_media_play).build()
     } else {
-        Notification.Builder(this).setContentTitle("PeakRide Game Space")
+        Notification.Builder(this).setContentTitle("Nexos Game Space")
             .setContentText("Gaming HUD active").setSmallIcon(android.R.drawable.ic_media_play).build()
     }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("peakride_overlay", "PeakRide Game Space", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel("peakride_overlay", "Nexos Game Space", NotificationManager.IMPORTANCE_LOW))
     }
 
     private class DragTouch(private val onTap: () -> Unit) : View.OnTouchListener {

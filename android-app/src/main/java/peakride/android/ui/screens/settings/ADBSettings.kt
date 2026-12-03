@@ -28,7 +28,7 @@ fun ADBElevatedSettings(modifier: Modifier = Modifier) {
             GlassToggle(checked = session && ShizukuManager.isAvailable, onCheckedChange = { checked ->
                 session = checked
                 SettingsStore.setBoolean(context, "elevated.session", checked)
-            }, title = "Use Shizuku when verified", description = "PeakRide does not require Shizuku for normal operation")
+            }, title = "Use Shizuku when verified", description = "Nexos does not require Shizuku for normal operation")
             Spacer(Modifier.height(8.dp))
             Text("Shizuku: ${if (ShizukuManager.isAvailable) "VERIFIED" else "NOT CONNECTED"}", color = if (ShizukuManager.isAvailable) PeakTokens.Color.Success else PeakTokens.Color.Warning, fontSize = 11.sp)
         }
@@ -48,7 +48,7 @@ fun ADBElevatedSettings(modifier: Modifier = Modifier) {
             GlassButton(text = "OPEN WIRELESS DEBUGGING", onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } }, modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(14.dp))
-        GlassSection(title = "Safety", subtitle = "PeakRide fail-closed rules") {
+        GlassSection(title = "Safety", subtitle = "Nexos fail-closed rules") {
             Text("Unsupported commands are not executed. Thermal protection, SELinux and hardware trip points are never disabled. Shizuku + ADB may coexist, but Elevated Session remains user-controlled.", color = PeakTokens.Color.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }

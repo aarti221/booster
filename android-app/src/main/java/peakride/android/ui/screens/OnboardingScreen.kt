@@ -130,7 +130,7 @@ fun OnboardingScreen(
                     )
                 }
                 GlassButton(
-                    text = if (step == 4) "ENTER PEAKRIDE" else "CONTINUE",
+                    text = if (step == 4) "ENTER NEXOS" else "CONTINUE",
                     onClick = {
                         if (step == 4) onComplete() else step += 1
                     },
@@ -164,7 +164,7 @@ private fun StepIntro() {
     )
     Spacer(modifier = Modifier.height(20.dp))
     Text(
-        text = "PeakRide OS",
+        text = "Nexos OS",
         color = PeakTokens.Color.TextPrimary,
         fontSize = 28.sp,
         fontWeight = FontWeight.ExtraBold,
@@ -358,7 +358,7 @@ private fun StepPermissions() {
     )
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-        text = "PeakRide works without any of these. Each one adds a specific capability and is " +
+        text = "Nexos works without any of these. Each one adds a specific capability and is " +
             "requested only when you open the screen that needs it.",
         color = PeakTokens.Color.TextSecondary,
         fontSize = 11.sp,
@@ -404,7 +404,7 @@ private fun StepReady() {
     PeakCore(
         active = true,
         value = "READY",
-        label = "PEAKRIDE",
+        label = "NEXOS",
         sublabel = "Telemetry starts when a game is detected",
         coreSize = 168.dp,
         quality = EffectQuality.MEDIUM,

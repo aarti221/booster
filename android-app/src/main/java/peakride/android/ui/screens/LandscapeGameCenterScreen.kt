@@ -152,7 +152,7 @@ fun LandscapeGameCenterScreen(
     ) {
         // ── Left rail ─────────────────────────────────────────────────────────
         Column(Modifier.width(172.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("PEAKRIDE", color = PeakTokens.Color.AccentPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("NEXOS", color = PeakTokens.Color.AccentPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text("NEXUS / GAME COMMAND", color = PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.sp, maxLines = 1)
             ActionChip("EXIT GAME MODE", onExit, Modifier.fillMaxWidth().height(34.dp), accent = PeakTokens.Color.Danger)
             Spacer(Modifier.height(2.dp))

@@ -79,7 +79,7 @@ fun AboutSettings(modifier: Modifier = Modifier) {
                 PeakCore(
                     active = true,
                     value = Version.NAME,
-                    label = "PEAKRIDE",
+                    label = "NEXOS",
                     sublabel = "Build phase ${Version.PHASE}",
                     coreSize = 148.dp,
                     reducedMotion = true,
@@ -153,7 +153,7 @@ fun AboutSettings(modifier: Modifier = Modifier) {
 
         GlassSection(title = "Licences & privacy", subtitle = "What the app does with your data") {
             Text(
-                text = "PeakRide stores settings, appearance and measured session summaries in its own " +
+                text = "Nexos stores settings, appearance and measured session summaries in its own " +
                     "private storage. Nothing is uploaded. Telemetry is sampled on the device and " +
                     "discarded when the process ends, except the session summary you can delete " +
                     "from Data & Storage.",
@@ -196,7 +196,7 @@ private fun InfoLine(label: String, value: String) {
 
 private fun copyDiagnostics(context: Context, versionName: String?): Boolean {
     val summary = buildString {
-        appendLine("PeakRide ${Version.NAME} (${versionName ?: "unknown"})")
+        appendLine("Nexos ${Version.NAME} (${versionName ?: "unknown"})")
         appendLine("Package: ${context.packageName}")
         appendLine("Android: API ${Build.VERSION.SDK_INT} (${Build.VERSION.RELEASE})")
         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
@@ -206,6 +206,6 @@ private fun copyDiagnostics(context: Context, versionName: String?): Boolean {
     }
     return runCatching {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("PeakRide diagnostics", summary))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Nexos diagnostics", summary))
     }.isSuccess
 }

@@ -110,7 +110,7 @@ fun PermissionCenter(modifier: Modifier = Modifier) {
                                 "performance control action is enabled by Shizuku."
                         } else {
                             "Grant Shizuku to read real frame-time telemetry through a read-only diagnostic. " +
-                                "PeakRide works without it."
+                                "Nexos works without it."
                         },
                         color = PeakTokens.Color.TextSecondary,
                         fontSize = 11.sp,
@@ -159,7 +159,7 @@ fun PermissionCenter(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "PeakRide never shows a permission as granted unless Android reports it. " +
+            text = "Nexos never shows a permission as granted unless Android reports it. " +
                 "Unavailable permissions stay unavailable.",
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,

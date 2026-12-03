@@ -65,7 +65,7 @@ fun SettingsDestination(
                         letterSpacing = 0.6.sp
                     )
                     Text(
-                        text = "PeakRide settings",
+                        text = "Nexos settings",
                         color = PeakTokens.Color.TextMuted,
                         fontSize = 10.sp,
                         letterSpacing = 0.8.sp

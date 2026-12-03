@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">PeakRide</string>
+    <string name="app_name">Nexos</string>
     <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="peakride_accessibility_description">Optional. Lets PeakRide see which app is in the foreground for game detection. PeakRide does not read your screen, type, or tap for you.</string>
+    <string name="peakride_accessibility_description">Optional. Lets Nexos see which app is in the foreground for game detection. Nexos does not read your screen, type, or tap for you.</string>
 </resources>

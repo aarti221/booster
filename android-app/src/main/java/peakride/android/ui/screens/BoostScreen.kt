@@ -87,7 +87,7 @@ fun BoostScreen(
         }
         if (game == null) {
             phase = BoostPhase.BLOCKED
-            message = "PeakRide needs a detected game before it can change performance settings."
+            message = "Nexos needs a detected game before it can change performance settings."
             return
         }
         phase = BoostPhase.RUNNING
@@ -111,7 +111,7 @@ fun BoostScreen(
                 }
                 tx == null -> {
                     phase = BoostPhase.BLOCKED
-                    message = "The required capability is not supported on this device, so PeakRide did not apply it."
+                    message = "The required capability is not supported on this device, so Nexos did not apply it."
                 }
                 tx.state == TxState.FAILED -> {
                     phase = BoostPhase.BLOCKED
@@ -187,7 +187,7 @@ fun BoostScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (assessment.evidence.isEmpty()) {
-                            "PeakRide keeps sampling until it can support a conclusion."
+                            "Nexos keeps sampling until it can support a conclusion."
                         } else {
                             assessment.evidence.joinToString(" · ")
                         },
@@ -214,7 +214,7 @@ fun BoostScreen(
                     EmptyState(
                         title = "NO CANDIDATES YET",
                         message = if (game == null) {
-                            "Start a game so PeakRide can rank optimization candidates for it."
+                            "Start a game so Nexos can rank optimization candidates for it."
                         } else {
                             "No supported capability maps to the current bottleneck. Nothing will be changed."
                         }
@@ -281,7 +281,7 @@ fun BoostScreen(
                     BackendRow("Thermal control", profile?.thermalCapability)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "PeakRide never fakes an applied optimization. When a backend is missing, the " +
+                        text = "Nexos never fakes an applied optimization. When a backend is missing, the " +
                             "transaction stops before changing anything.",
                         color = PeakTokens.Color.TextMuted,
                         fontSize = 11.sp,
@@ -397,12 +397,12 @@ private fun buildWhy(base: String, capabilityId: String?): String {
     val capability = capabilityId?.replace('.', ' ')?.replace('_', ' ')
     return buildString {
         append(base)
-        append(" PeakRide stops before touching the device when a capability is unverified.")
+        append(" Nexos stops before touching the device when a capability is unverified.")
         if (capability != null) {
             append(" Requested capability: ")
             append(capability)
             append('.')
         }
-        append(" Fix: grant the permission PeakRide asks for in the Permission Center, or keep boost off.")
+        append(" Fix: grant the permission Nexos asks for in the Permission Center, or keep boost off.")
     }
 }

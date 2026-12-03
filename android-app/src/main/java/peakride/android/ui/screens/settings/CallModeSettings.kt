@@ -61,7 +61,7 @@ fun CallModeSettings(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         GlassPreferenceNotice(
-            text = "Gaming Call Mode is opt-in. PeakRide can request Android's default-dialer role; it never silently answers calls or changes Telecom policy."
+            text = "Gaming Call Mode is opt-in. Nexos can request Android's default-dialer role; it never silently answers calls or changes Telecom policy."
         )
         SettingRow("Gaming Call Mode", "OFF by default; never silently answers", callMode) { callMode = it }
         if (Build.VERSION.SDK_INT >= 29) {

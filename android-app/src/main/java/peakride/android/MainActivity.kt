@@ -54,7 +54,7 @@ import peakride.android.ui.screens.LandscapeGameCenterScreen
 
 class MainActivity : ComponentActivity() {
     private val metricsHandler = Handler(Looper.getMainLooper())
-    private val telemetryThread = HandlerThread("PeakRideTelemetry", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    private val telemetryThread = HandlerThread("NexosTelemetry", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
     private val telemetryHandler = Handler(telemetryThread.looper)
     private val sampleInProgress = AtomicBoolean(false)
     private var metricsRunning = false

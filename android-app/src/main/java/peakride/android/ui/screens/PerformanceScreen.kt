@@ -73,7 +73,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
         if (!hasAnyData) {
             EmptyState(
                 title = "WAITING FOR TELEMETRY",
-                message = "The device has not returned a reading yet. PeakRide samples on a background " +
+                message = "The device has not returned a reading yet. Nexos samples on a background " +
                     "thread and publishes only what Android reports — nothing is filled in.",
                 actionLabel = null,
                 onAction = null
@@ -196,7 +196,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
                     "Frame timing is read from dumpsys gfxinfo through Shizuku while a detected game is in the foreground."
                 } else {
                     "Frame timing needs Shizuku permission and a detected foreground game. Without them it stays " +
-                        "Unavailable — PeakRide never estimates frame rates."
+                        "Unavailable — Nexos never estimates frame rates."
                 },
                 color = PeakTokens.Color.TextMuted,
                 fontSize = 10.sp,
@@ -225,7 +225,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        GlassSection(title = "PeakRide intelligence", subtitle = "Bottleneck assessment from current telemetry") {
+        GlassSection(title = "Nexos intelligence", subtitle = "Bottleneck assessment from current telemetry") {
             PeakGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 spec = GlassSpec(depth = GlassDepth.RAISED, glow = 0.14f, cornerRadius = 16f),
@@ -295,7 +295,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "PeakRide never shows a performance score without measured session data, and never " +
+            text = "Nexos never shows a performance score without measured session data, and never " +
                 "disables thermal protection to gain a number.",
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,

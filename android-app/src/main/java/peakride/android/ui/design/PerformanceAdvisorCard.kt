@@ -20,7 +20,7 @@ import peakride.android.ui.tokens.PeakTokens
 import peakride.android.ui.tokens.PeakTokens.Color
 
 /**
- * Performance advisor: PEAKRIDE INTELLIGENCE panel with diagnosis, confidence and a derived
+ * Performance advisor: NEXOS INTELLIGENCE panel with diagnosis, confidence and a derived
  * recommendation. Recommendations are derived from the assessed bottleneck only; insufficient
  * telemetry never produces a diagnosis.
  */
@@ -41,7 +41,7 @@ fun PerformanceAdvisorCard(
             .padding(16.dp)
     ) {
         Text(
-            text = "PEAKRIDE INTELLIGENCE",
+            text = "NEXOS INTELLIGENCE",
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = PeakTokens.Type.Caption,
                 color = Color.TextMuted,
@@ -63,7 +63,7 @@ fun PerformanceAdvisorCard(
         Spacer(modifier = Modifier.size(4.dp))
         Text(
             text = if (insufficient) {
-                "PeakRide needs more measured game telemetry before it can diagnose a bottleneck."
+                "Nexos needs more measured game telemetry before it can diagnose a bottleneck."
             } else {
                 "Confidence ${confidence}% · ${evidence.joinToString(" · ")}"
             },

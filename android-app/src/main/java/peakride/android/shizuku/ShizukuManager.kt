@@ -129,7 +129,7 @@ object ShizukuManager {
             isAvailable = granted && binderAlive
             lastError = when {
                 !binderAlive -> "Shizuku binder not available. Is the Shizuku service running?"
-                !granted -> "Shizuku permission not granted to PeakRide."
+                !granted -> "Shizuku permission not granted to Nexos."
                 else -> lastError
             }
             isRoot = isAvailable && Shizuku.getUid() == 0

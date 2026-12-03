@@ -60,7 +60,7 @@ fun CapabilityMatrixScreen(modifier: Modifier = Modifier, profile: DevicePerform
         if (caps.isEmpty()) {
             EmptyState(
                 title = "CAPABILITY SCAN PENDING",
-                message = "PeakRide has not returned a capability scan yet. Nothing is assumed " +
+                message = "Nexos has not returned a capability scan yet. Nothing is assumed " +
                     "supported until the platform confirms it."
             )
             return@Column
@@ -79,7 +79,7 @@ fun CapabilityMatrixScreen(modifier: Modifier = Modifier, profile: DevicePerform
 
         GlassSection(
             title = "Control surface",
-            subtitle = "What PeakRide can actually change on this device"
+            subtitle = "What Nexos can actually change on this device"
         ) {
             caps.forEachIndexed { index, cap ->
                 CapabilityCard(cap)
@@ -89,7 +89,7 @@ fun CapabilityMatrixScreen(modifier: Modifier = Modifier, profile: DevicePerform
 
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "A capability marked Unavailable stays unavailable. PeakRide does not simulate " +
+            text = "A capability marked Unavailable stays unavailable. Nexos does not simulate " +
                 "support, and it never disables thermal protection to unlock one.",
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,

@@ -53,7 +53,7 @@ fun VisualLab(modifier: Modifier = Modifier) {
     var opacity by rememberSetting("visuallab.opacity", 0.85f)
 
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        Text("PEAKRIDE VISUAL LAB", style = MaterialTheme.typography.headlineSmall.copy(
+        Text("NEXOS VISUAL LAB", style = MaterialTheme.typography.headlineSmall.copy(
             fontSize = PeakTokens.Type.Headline, color = Color.AccentPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
         ))
         Spacer(modifier = Modifier.height(PeakTokens.Spacing.Sm))

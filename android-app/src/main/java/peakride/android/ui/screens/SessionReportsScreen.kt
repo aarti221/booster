@@ -49,7 +49,7 @@ fun SessionReportsScreen(
         if (reports.isEmpty()) {
             EmptyState(
                 title = "NO SESSIONS YET",
-                message = "PeakRide records a session report only after a detected game has produced " +
+                message = "Nexos records a session report only after a detected game has produced " +
                     "measured telemetry. Start a game to begin history.",
                 actionLabel = null,
                 onAction = null

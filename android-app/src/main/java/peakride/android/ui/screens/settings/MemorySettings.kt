@@ -56,7 +56,7 @@ fun MemorySettings(modifier: Modifier = Modifier) {
     var gamePriority by rememberSetting("memory.gamePriority", true)
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         GlassPreferenceNotice(
-            text = "PeakRide does not perform RAM \"boosting\" or zRAM adjustments. Values in Diagnostics are measured; these switches store a preference only."
+            text = "Nexos does not perform RAM \"boosting\" or zRAM adjustments. Values in Diagnostics are measured; these switches store a preference only."
         )
         SettingRow("Adaptive Memory Management", "Physical RAM vs zRAM vs storage", adaptiveMem) { adaptiveMem = it }
         SettingRow("Memory Pressure Monitoring", "Reclaim only when useful", pressureMon) { pressureMon = it }

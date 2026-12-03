@@ -20,7 +20,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="PeakRide"
+        android:label="Nexos"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.PeakRide">
@@ -58,7 +58,7 @@
         <service
             android:name=".access.PeakRideAccessibilityService"
             android:exported="true"
-            android:label="PeakRide"
+            android:label="Nexos"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

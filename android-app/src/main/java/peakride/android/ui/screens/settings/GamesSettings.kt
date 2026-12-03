@@ -65,7 +65,7 @@ fun GamesSettings(modifier: Modifier = Modifier) {
         SettingRow("Auto-load game profile", "Loads learned profile", autoload) { autoload = it }
         SettingRow("Auto-record sessions", "Records performance history", record) { record = it }
         SettingRow("Launch animation", "LOCK → GO → LIVE cinematic sequence", launchAnim) { launchAnim = it }
-        SettingRow("Launch sound", "Original PeakRide power-up whoosh", launchSound) { launchSound = it }
+        SettingRow("Launch sound", "Original Nexos power-up whoosh", launchSound) { launchSound = it }
     }
 }
 
