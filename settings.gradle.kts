@@ -12,7 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "peakride"
+rootProject.name = "AETHER-Gaming-Suite"
 include(":core-common")
 include(":android-app")
-include(":windows-app")

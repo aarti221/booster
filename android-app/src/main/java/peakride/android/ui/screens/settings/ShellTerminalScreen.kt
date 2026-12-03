@@ -72,7 +72,7 @@ fun ShellTerminalScreen(modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf(ShizukuManager.statusLine()) }
     var identity by remember { mutableStateOf<String?>(null) }
     var lastError by remember { mutableStateOf<String?>(null) }
-    val log = remember { mutableStateListOf("Nexos shell. Commands run in the Shizuku service, not in the app.") }
+    val log = remember { mutableStateListOf("AETHER shell. Commands run in the Shizuku service, not in the app.") }
     val listState: LazyListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 

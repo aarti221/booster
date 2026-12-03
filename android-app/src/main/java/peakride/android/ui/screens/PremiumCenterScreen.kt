@@ -30,7 +30,7 @@ fun PremiumCenterScreen(modifier: Modifier = Modifier) {
     val plan = LocalEntitlementStore.plan(context)
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        GlassSection(title = "Premium", subtitle = "Nexos performance command center") {
+        GlassSection(title = "Premium", subtitle = "AETHER performance command center") {
             PeakGlassSurface(spec = GlassSpec(material = GlassMaterial.LIQUID, depth = GlassDepth.HOLOGRAPHIC, glow = .4f), contentPadding = PaddingValues(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Star, null, tint = PeakTokens.Color.AccentPrimary)

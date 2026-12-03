@@ -72,7 +72,7 @@ fun GlassPerformanceHost(content: @Composable () -> Unit) {
     )
     val activity = LocalContext.current.findActivity()
     val appContext = LocalContext.current
-    androidx.compose.runtime.remember {
+    androidx.compose.runtime.SideEffect {
         GlassPerformance.adaptiveEnabled = runCatching {
             peakride.android.settings.SettingsStore.getBoolean(appContext, "ui.adaptive", true)
         }.getOrDefault(true)

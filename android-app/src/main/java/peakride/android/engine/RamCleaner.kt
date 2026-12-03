@@ -81,7 +81,7 @@ object RamCleaner {
         if (!newSession && !underPressure) return
         if (running.get()) return
         lastGame = gamePackage
-        Thread({ clean(context, gamePackage) }, "NexosRamClean").start()
+        Thread({ clean(context, gamePackage) }, "AETHERRamClean").start()
     }
 
     /** Never touched: launcher, keyboard, dialer, and anything bound as accessibility or notification service. */

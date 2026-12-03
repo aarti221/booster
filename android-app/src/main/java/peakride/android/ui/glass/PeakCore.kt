@@ -54,7 +54,7 @@ fun PeakCore(
     quality: EffectQuality = EffectQuality.HIGH
 ) {
     val transition = rememberInfiniteTransition(label = "peakCore")
-    val rawPhaseState = transition.animateFloat(
+    val rawPhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -64,18 +64,16 @@ fun PeakCore(
         label = "peakCorePhase"
     )
     // Reduced motion or LOW quality freezes the core at its still frame.
-    val effQuality = GlassPerformance.clamp(quality)
+    val phase = if (reducedMotion || quality == EffectQuality.LOW) 0f else rawPhase
     val intensity = if (active) 1f else 0.45f
     val particleCount = when {
-        reducedMotion || effQuality == EffectQuality.LOW -> 0
-        effQuality == EffectQuality.MEDIUM -> 4
+        reducedMotion || quality == EffectQuality.LOW -> 0
+        quality == EffectQuality.MEDIUM -> 4
         else -> 7
     }
 
     Box(modifier = modifier.size(coreSize), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Read in the draw phase: the orb animates without recomposing.
-            val phase = if (reducedMotion || effQuality == EffectQuality.LOW) 0f else rawPhaseState.value
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = minOf(size.width, size.height) / 2f
             val outerR = radius * 0.92f
@@ -157,7 +155,7 @@ fun PeakCore(
             )
 
             // Radial scan sweep.
-            if (!reducedMotion && effQuality != EffectQuality.LOW) {
+            if (!reducedMotion && quality != EffectQuality.LOW) {
                 rotate(degrees = phase * 360f) {
                     drawArc(
                         brush = Brush.sweepGradient(

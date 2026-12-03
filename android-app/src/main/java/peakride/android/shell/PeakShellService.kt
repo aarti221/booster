@@ -38,22 +38,6 @@ class PeakShellService : IPeakShell.Stub() {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     return timeStatsFps(argument)
                 }
-                "bg.trim" -> {
-                    require(argument.isEmpty()) { "Unexpected argument" }
-                    return trimBackground()
-                }
-                "refresh.lock" -> {
-                    require(Regex("\\d{2,3}").matches(argument)) { "Invalid refresh rate" }
-                    return refreshLock(argument)
-                }
-                "refresh.reset" -> {
-                    require(argument.isEmpty()) { "Unexpected argument" }
-                    return refreshReset()
-                }
-                "refresh.get" -> {
-                    require(argument.isEmpty()) { "Unexpected argument" }
-                    return encode(0, refreshReadback(), "")
-                }
             }
             val command = when (operation) {
                 "gfxinfo" -> {
@@ -296,8 +280,9 @@ class PeakShellService : IPeakShell.Stub() {
         gpuT?.let { out.append("gpu.temp=$it\n") }
         skinT?.let { out.append("skin.temp=$it\n") }
 
+        // Whole-disk sectors read + written (512 B each). The app turns two samples into bytes/s.
         // Whole disks only (sda, not sda1) so partitions are not double counted. UFS phones expose
-        // several LUNs (sda..sdf); device-mapper is a fallback because it sits on top of real disks.
+        // several LUNs (sda..sdf) and userdata is usually not on sda/sdb, so match by pattern.
         val sectors = runCatching {
             val rows = File("/proc/diskstats").readLines().mapNotNull { line ->
                 val p = line.trim().split(Regex("\\s+"))
@@ -307,6 +292,7 @@ class PeakShellService : IPeakShell.Stub() {
                 rows.filter { match(it[2]) }
                     .takeIf { it.isNotEmpty() }
                     ?.sumOf { (it[5].toLongOrNull() ?: 0L) + (it[9].toLongOrNull() ?: 0L) }
+            // Device-mapper is only a fallback: it sits on top of the real disk and would double count.
             total { WHOLE_DISK.matches(it) } ?: total { it.startsWith("dm-") }
         }.getOrNull()
         if (sectors != null && sectors > 0L) out.append("disk.sectors=$sectors\n")
@@ -374,41 +360,6 @@ class PeakShellService : IPeakShell.Stub() {
             stdout.get(1, TimeUnit.SECONDS).take(MAX_OUTPUT),
             stderr.get(1, TimeUnit.SECONDS).take(MAX_OUTPUT)
         )
-    }
-
-    private fun memAvailKb(): Long = runCatching {
-        File("/proc/meminfo").readLines().first { it.startsWith("MemAvailable:") }.filter { it.isDigit() }.toLong()
-    }.getOrDefault(-1L)
-
-    /**
-     * Ends cached background processes with `am kill-all`. It only touches processes Android
-     * already considers safe to kill, so the foreground game and system services stay alive.
-     * Available RAM is read before and after so the UI can report what was actually freed.
-     */
-    private fun trimBackground(): String {
-        val before = memAvailKb()
-        val r = run(arrayOf("am", "kill-all"), EXEC_TIMEOUT_MS)
-        SystemClock.sleep(700)
-        val after = memAvailKb()
-        return encode(r.exit, "bg.before_kb=$before\nbg.after_kb=$after", r.err)
-    }
-
-    private fun refreshReadback(): String {
-        fun get(key: String) = run(arrayOf("settings", "get", "system", key), EXEC_TIMEOUT_MS).out.trim()
-        return "refresh.min=${get("min_refresh_rate")}\nrefresh.peak=${get("peak_refresh_rate")}"
-    }
-
-    /** Sets the system refresh-rate floor and ceiling. Many phones honour these keys; some ignore them. */
-    private fun refreshLock(hz: String): String {
-        val a = run(arrayOf("settings", "put", "system", "min_refresh_rate", hz), EXEC_TIMEOUT_MS)
-        val b = run(arrayOf("settings", "put", "system", "peak_refresh_rate", hz), EXEC_TIMEOUT_MS)
-        return encode(if (a.exit == 0 && b.exit == 0) 0 else 1, refreshReadback(), (a.err + b.err).trim())
-    }
-
-    private fun refreshReset(): String {
-        val a = run(arrayOf("settings", "delete", "system", "min_refresh_rate"), EXEC_TIMEOUT_MS)
-        val b = run(arrayOf("settings", "delete", "system", "peak_refresh_rate"), EXEC_TIMEOUT_MS)
-        return encode(if (a.exit == 0 && b.exit == 0) 0 else 1, refreshReadback(), (a.err + b.err).trim())
     }
 
     private fun encode(raw: Raw): String = encode(raw.exit, raw.out, raw.err)

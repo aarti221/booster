@@ -4,7 +4,7 @@ plugins {
 }
 
 val peakRideUpdateBaseUrl = providers.gradleProperty("PEAKRIDE_UPDATE_BASE_URL")
-    .orElse("https://YOUR-DOMAIN/peakride/updates")
+    .orElse("https://example.invalid/aether/updates")
     .get()
 
 android {
@@ -22,11 +22,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "peakride.peakride"
+        applicationId = "com.aether.gamingsuite"
         minSdk = 23
         targetSdk = 34
-        versionCode = 11
-        versionName = "2.3.2"
+        versionCode = 1
+        versionName = "1.0.0"
         buildConfigField("String", "UPDATE_BASE_URL", "\"$peakRideUpdateBaseUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -82,6 +82,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

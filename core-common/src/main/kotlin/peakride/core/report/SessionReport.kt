@@ -8,5 +8,12 @@ data class SessionReport(
     val optimizationActions: List<String>, val successfulActions: List<String>, val rolledBackActions: List<String>, val performanceScore: Int,
     /** False when no frame-time measurement existed for this session; frame fields are then
      *  null/zero and the score is 0 (unscored) rather than a guessed number. */
-    val frameDataAvailable: Boolean = false
+    val frameDataAvailable: Boolean = false,
+    val gamePackage: String? = null,
+    val startTimeMs: Long = 0L,
+    val endTimeMs: Long = 0L,
+    val cpuHistory: List<Double> = emptyList(),
+    val ramHistory: List<Double> = emptyList(),
+    val thermalHistory: List<Double> = emptyList(),
+    val recordingUsed: Boolean = false
 )

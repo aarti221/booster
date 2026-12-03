@@ -41,7 +41,7 @@ fun PerformanceAdvisorCard(
             .padding(16.dp)
     ) {
         Text(
-            text = "NEXOS INTELLIGENCE",
+            text = "AETHER INTELLIGENCE",
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = PeakTokens.Type.Caption,
                 color = Color.TextMuted,
@@ -63,7 +63,7 @@ fun PerformanceAdvisorCard(
         Spacer(modifier = Modifier.size(4.dp))
         Text(
             text = if (insufficient) {
-                "Nexos needs more measured game telemetry before it can diagnose a bottleneck."
+                "AETHER needs more measured game telemetry before it can diagnose a bottleneck."
             } else {
                 "Confidence ${confidence}% · ${evidence.joinToString(" · ")}"
             },

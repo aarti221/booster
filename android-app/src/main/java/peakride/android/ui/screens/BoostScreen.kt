@@ -87,13 +87,15 @@ fun BoostScreen(
         }
         if (game == null) {
             phase = BoostPhase.BLOCKED
-            message = "Nexos needs a detected game before it can change performance settings."
+            message = "AETHER needs a detected game before it can change performance settings."
             return
         }
         phase = BoostPhase.RUNNING
         message = null
         scope.launch {
             delay(650)
+            // RAM cleanup is opt-in in Memory settings. Never kill background apps as a side effect
+            // of tapping Boost; preserve messaging, music, navigation and accessibility services.
             val result = runCatching {
                 adapter.optimize(LiveMetrics.state.value, gameForeground = true, gamePackage = game.packageOrExecutable)
             }.getOrNull()
@@ -111,7 +113,7 @@ fun BoostScreen(
                 }
                 tx == null -> {
                     phase = BoostPhase.BLOCKED
-                    message = "The required capability is not supported on this device, so Nexos did not apply it."
+                    message = "The required capability is not supported on this device, so AETHER did not apply it."
                 }
                 tx.state == TxState.FAILED -> {
                     phase = BoostPhase.BLOCKED
@@ -187,7 +189,7 @@ fun BoostScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (assessment.evidence.isEmpty()) {
-                            "Nexos keeps sampling until it can support a conclusion."
+                            "AETHER keeps sampling until it can support a conclusion."
                         } else {
                             assessment.evidence.joinToString(" · ")
                         },
@@ -214,7 +216,7 @@ fun BoostScreen(
                     EmptyState(
                         title = "NO CANDIDATES YET",
                         message = if (game == null) {
-                            "Start a game so Nexos can rank optimization candidates for it."
+                            "Start a game so AETHER can rank optimization candidates for it."
                         } else {
                             "No supported capability maps to the current bottleneck. Nothing will be changed."
                         }
@@ -231,7 +233,7 @@ fun BoostScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            GlassSection(title = "Apply", subtitle = "Applied safely · automatically undone if anything goes wrong") {
+            GlassSection(title = "Apply", subtitle = "Fail-closed transaction · rollback on instability") {
                 GlassButton(
                     text = when (phase) {
                         BoostPhase.RUNNING -> "RUNNING TRANSACTION…"
@@ -281,7 +283,7 @@ fun BoostScreen(
                     BackendRow("Thermal control", profile?.thermalCapability)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Nexos never fakes an applied optimization. When a backend is missing, the " +
+                        text = "AETHER never fakes an applied optimization. When a backend is missing, the " +
                             "transaction stops before changing anything.",
                         color = PeakTokens.Color.TextMuted,
                         fontSize = 11.sp,
@@ -397,12 +399,12 @@ private fun buildWhy(base: String, capabilityId: String?): String {
     val capability = capabilityId?.replace('.', ' ')?.replace('_', ' ')
     return buildString {
         append(base)
-        append(" Nexos stops before touching the device when a capability is unverified.")
+        append(" AETHER stops before touching the device when a capability is unverified.")
         if (capability != null) {
             append(" Requested capability: ")
             append(capability)
             append('.')
         }
-        append(" Fix: grant the permission Nexos asks for in the Permission Center, or keep boost off.")
+        append(" Fix: grant the permission AETHER asks for in the Permission Center, or keep boost off.")
     }
 }

@@ -105,7 +105,7 @@ class EdgePanel(private val service: Service, private val wm: WindowManager, pri
             }
         }
         val header = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("NEXOS · GAME SPACE", 12f, Color.WHITE, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(text("AETHER · GAME SPACE", 12f, Color.WHITE, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button("✕") { close() }, LinearLayout.LayoutParams(dp(36), dp(32)))
         column.addView(header)
         gameView = text("", 11f, Color.argb(255, 120, 220, 255)).also { column.addView(it, lp(top = 6)) }
@@ -159,7 +159,7 @@ class EdgePanel(private val service: Service, private val wm: WindowManager, pri
 
     private fun boost() {
         val pkg = LiveMetrics.gameState.value?.packageOrExecutable
-        if (pkg == null) { status("Open a game first so Nexos knows which one to boost"); return }
+        if (pkg == null) { status("Open a game first so AETHER knows which one to boost"); return }
         if (!ShizukuManager.shellReady) { status("Shizuku shell is not connected"); return }
         status("Applying…")
         io.execute { val r = runCatching { ShizukuManager.applyAndVerifyBoost(pkg) }.getOrElse { "Boost failed: ${it.message}" }; ui.post { status(r) } }

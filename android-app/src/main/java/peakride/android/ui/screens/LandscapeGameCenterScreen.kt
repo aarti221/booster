@@ -152,7 +152,7 @@ fun LandscapeGameCenterScreen(
     ) {
         // ── Left rail ─────────────────────────────────────────────────────────
         Column(Modifier.width(172.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("NEXOS", color = PeakTokens.Color.AccentPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("AETHER", color = PeakTokens.Color.AccentPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Text("NEXUS / GAME COMMAND", color = PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.sp, maxLines = 1)
             ActionChip("EXIT GAME MODE", onExit, Modifier.fillMaxWidth().height(34.dp), accent = PeakTokens.Color.Danger)
             Spacer(Modifier.height(2.dp))
@@ -182,7 +182,7 @@ fun LandscapeGameCenterScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
                 PeakCore(active = boostBusy, value = if (boostBusy) "RUN" else "READY", label = "NEXUS CORE", sublabel = selectedGame?.name ?: "SELECT A GAME", coreSize = 120.dp, reducedMotion = false, quality = EffectQuality.HIGH)
                 Spacer(Modifier.height(6.dp))
-                Text(boostState, color = PeakTokens.Color.TextSecondary, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                Text(boostState, color = PeakTokens.Color.TextSecondary, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
                 ActionChip(if (boostBusy) "APPLYING…" else "APPLY PERFORMANCE", {
                     val target = selectedGame
@@ -210,8 +210,12 @@ fun LandscapeGameCenterScreen(
                     else {
                         boostBusy = true
                         scope.launch {
-                            val restored = withContext(Dispatchers.IO) { ShizukuManager.restoreBoost(target.packageOrExecutable) }
-                            boostState = restored
+                            val restored = withContext(Dispatchers.IO) {
+                                val gameMode = ShizukuManager.applyPerformanceOperation("gamemode.standard", target.packageOrExecutable)
+                                val standby = ShizukuManager.applyPerformanceOperation("standby.working", target.packageOrExecutable)
+                                gameMode?.ok == true && standby?.ok == true
+                            }
+                            boostState = if (restored) "Standard mode and working-set standby restored" else "One or more restore operations were unavailable or failed"
                             boostBusy = false
                         }
                     }
@@ -230,7 +234,7 @@ fun LandscapeGameCenterScreen(
                     t.cpuFreqMhz?.let { "%.0f MHz".format(it) },
                     t.cpuTempC?.let { "%.0f°C".format(it) }
                 ),
-                modifier = Modifier.fillMaxWidth().height(118.dp)
+                modifier = Modifier.fillMaxWidth().height(92.dp)
             )
             LoadPanel(
                 title = "GPU", percent = t.gpuUtilPercent, history = gpuHistory.toList(),
@@ -239,7 +243,7 @@ fun LandscapeGameCenterScreen(
                     t.gpuFreqMhz?.let { "%.0f MHz".format(it) },
                     t.gpuTempC?.let { "%.0f°C".format(it) }
                 ),
-                modifier = Modifier.fillMaxWidth().height(118.dp)
+                modifier = Modifier.fillMaxWidth().height(92.dp)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 StatChip("FPS", t.fps?.let { "%.0f".format(it) } ?: "—", Modifier.weight(1f))
@@ -254,7 +258,7 @@ fun LandscapeGameCenterScreen(
                 games.forEach { game ->
                     val active = selectedGame?.packageOrExecutable == game.packageOrExecutable
                     PeakGlassSurface(
-                        modifier = Modifier.width(138.dp).height(60.dp).clickable { selectedGame = game; boostState = "${game.name} selected" },
+                        modifier = Modifier.width(138.dp).height(50.dp).clickable { selectedGame = game; boostState = "${game.name} selected" },
                         spec = GlassSpec(depth = if (active) GlassDepth.HOLOGRAPHIC else GlassDepth.RAISED, glow = if (active) .4f else .08f),
                         contentPadding = PaddingValues(8.dp)
                     ) {
@@ -327,14 +331,14 @@ fun LandscapeGameCenterScreen(
     }
     PeakGlassSurface(modifier, GlassSpec(depth = GlassDepth.RAISED, glow = .2f), contentPadding = PaddingValues(10.dp)) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.width(124.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.width(118.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(accent))
                     Spacer(Modifier.width(6.dp))
                     Text(title, color = PeakTokens.Color.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(percent?.let { "%.0f".format(it) } ?: "—", color = tint, fontSize = 30.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                    Text(percent?.let { "%.0f".format(it) } ?: "—", color = tint, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
                     if (percent != null) Text("%", color = PeakTokens.Color.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 2.dp, bottom = 5.dp))
                 }
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x22FFFFFF))) {
@@ -379,7 +383,7 @@ fun LandscapeGameCenterScreen(
 }
 
 @Composable private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
-    PeakGlassSurface(modifier.height(60.dp), GlassSpec(depth = GlassDepth.RAISED, glow = .1f), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)) {
+    PeakGlassSurface(modifier.height(48.dp), GlassSpec(depth = GlassDepth.RAISED, glow = .1f), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)) {
         Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
             Text(label, color = PeakTokens.Color.TextMuted, fontSize = 8.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(value, color = PeakTokens.Color.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)

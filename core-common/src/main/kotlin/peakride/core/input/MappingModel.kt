@@ -17,7 +17,7 @@ data class NormalizedRect(val left: Float, val top: Float, val right: Float, val
     }
 }
 
-enum class MappingInputKind { KEYBOARD_KEY, MOUSE_BUTTON, CONTROLLER_BUTTON, ANALOG_STICK, TOUCH_ZONE }
+enum class MappingInputKind { KEYBOARD_KEY, MOUSE_BUTTON, CONTROLLER_BUTTON, ANALOG_STICK, TOUCH_ZONE, AIM_ZONE }
 
 data class MappingElement(
     val id: String,
@@ -26,13 +26,50 @@ data class MappingElement(
     val bounds: NormalizedRect,
     val sensitivity: Float = 1f,
     val deadZone: Float = 0f,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val rotationDeg: Float = 0f,
+    val opacity: Float = 0.85f,
+    val bindingMode: BindingMode = BindingMode.HOLD,
+    val modifiers: Set<String> = emptySet()
 ) {
     init {
         require(id.isNotBlank())
         require(binding.isNotBlank())
         require(sensitivity.isFinite() && sensitivity in 0f..10f)
         require(deadZone.isFinite() && deadZone in 0f..0.95f)
+        require(rotationDeg.isFinite() && rotationDeg in -360f..360f)
+        require(opacity.isFinite() && opacity in 0.05f..1f)
+    }
+}
+
+data class DisplayViewport(
+    val widthPx: Int,
+    val heightPx: Int,
+    val insetLeftPx: Int = 0,
+    val insetTopPx: Int = 0,
+    val insetRightPx: Int = 0,
+    val insetBottomPx: Int = 0
+) {
+    init {
+        require(widthPx > 0 && heightPx > 0)
+        require(insetLeftPx >= 0 && insetTopPx >= 0 && insetRightPx >= 0 && insetBottomPx >= 0)
+        require(insetLeftPx + insetRightPx < widthPx)
+        require(insetTopPx + insetBottomPx < heightPx)
+    }
+    val usableWidthPx: Int get() = widthPx - insetLeftPx - insetRightPx
+    val usableHeightPx: Int get() = heightPx - insetTopPx - insetBottomPx
+}
+
+object CoordinateMapper {
+    fun toScreenPoint(point: NormalizedPoint, viewport: DisplayViewport): Pair<Float, Float> {
+        val x = viewport.insetLeftPx + point.x * viewport.usableWidthPx
+        val y = viewport.insetTopPx + point.y * viewport.usableHeightPx
+        return x to y
+    }
+    fun toNormalizedPoint(xPx: Float, yPx: Float, viewport: DisplayViewport): NormalizedPoint {
+        val nx = ((xPx - viewport.insetLeftPx) / viewport.usableWidthPx).coerceIn(0f, 1f)
+        val ny = ((yPx - viewport.insetTopPx) / viewport.usableHeightPx).coerceIn(0f, 1f)
+        return NormalizedPoint(nx, ny)
     }
 }
 

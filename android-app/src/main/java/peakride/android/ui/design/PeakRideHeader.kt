@@ -41,7 +41,7 @@ fun PeakRideHeader(
     ) {
         Column(verticalArrangement = Arrangement.Center) {
             Text(
-                text = "NEXOS",
+                text = "AETHER",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = PeakTokens.Type.Headline,
                     color = Color.AccentPrimary,

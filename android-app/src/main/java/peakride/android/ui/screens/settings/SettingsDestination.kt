@@ -25,6 +25,7 @@ import peakride.android.ui.glass.GlassIconButton
 import peakride.android.ui.lab.GlassLabScreen
 import peakride.android.ui.screens.CapabilityMatrixScreen
 import peakride.android.ui.screens.EntitlementDashboard
+import peakride.android.ui.screens.MappingEditorScreen
 import peakride.android.ui.screens.PermissionCenter
 import peakride.android.ui.screens.RedeemCouponScreen
 import peakride.android.ui.screens.PremiumCenterScreen
@@ -65,7 +66,7 @@ fun SettingsDestination(
                         letterSpacing = 0.6.sp
                     )
                     Text(
-                        text = "Nexos settings",
+                        text = "AETHER settings",
                         color = PeakTokens.Color.TextMuted,
                         fontSize = 10.sp,
                         letterSpacing = 0.8.sp
@@ -101,6 +102,9 @@ fun SettingsDestination(
                 "Games" -> GamesSettings(Modifier.weight(1f))
                 "Overlay" -> OverlaySettings(Modifier.weight(1f))
                 "Input" -> InputSettings(Modifier.weight(1f))
+                "Mapping Editor" -> MappingEditorScreen(Modifier.weight(1f))
+                "Screen Recording" -> RecordingSettings(Modifier.weight(1f))
+                "Automation" -> AutomationSettings(Modifier.weight(1f))
                 "Network" -> NetworkSettings(Modifier.weight(1f))
                 "Call Mode" -> CallModeSettings(Modifier.weight(1f))
                 "Visual Lab" -> GlassLabScreen(Modifier.weight(1f))

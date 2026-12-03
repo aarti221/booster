@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -200,81 +199,77 @@ fun GlassSwitch(
     modifier: Modifier = Modifier,
     label: String? = null
 ) {
-    // Liquid pill: the knob stretches while it travels (squash and stretch), the track blends from
-    // graphite to a cyan-violet gradient, and a soft glow follows the knob. Spring overshoot gives
-    // it weight. The haptic tick confirms the change without looking.
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val progress by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 380f),
-        label = "switchProgress"
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) Accent.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.06f),
+        animationSpec = tween(240),
+        label = "switchTrack"
     )
-    val press by animateFloatAsState(if (pressed) 1f else 0f, tween(120), label = "switchPress")
-    val violet = PeakColor.AccentSecondary
+    val knobOffset by animateDpAsState(
+        targetValue = if (checked) 23.dp else 3.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "switchKnob"
+    )
+    val knobColor by animateColorAsState(
+        targetValue = if (checked) Accent else PeakColor.TextMuted.copy(alpha = 0.7f),
+        animationSpec = tween(220),
+        label = "switchKnobColor"
+    )
     Box(
         modifier = modifier
-            .size(58.dp, 32.dp)
+            .size(52.dp, 30.dp)
             .clip(CircleShape)
-            .drawBehind {
-                val p = progress.coerceIn(0f, 1f)
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            androidx.compose.ui.graphics.lerp(Color(0x14FFFFFF), Accent.copy(alpha = 0.45f), p),
-                            androidx.compose.ui.graphics.lerp(Color(0x0AFFFFFF), violet.copy(alpha = 0.40f), p)
-                        )
-                    )
-                )
-                // Glow that travels with the knob.
-                val cx = size.width * (0.28f + 0.44f * progress.coerceIn(0f, 1f))
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(Accent.copy(alpha = 0.55f * p), Color.Transparent),
-                        center = Offset(cx, size.height / 2f), radius = size.width * 0.5f
-                    ),
-                    radius = size.width * 0.5f, center = Offset(cx, size.height / 2f)
-                )
-            }
-            .border(
-                1.dp,
-                androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.12f), Accent.copy(alpha = 0.60f), progress.coerceIn(0f, 1f)),
-                CircleShape
-            )
+            .background(trackColor)
+            .border(1.dp, if (checked) Accent.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f), CircleShape)
             .semantics { if (label != null) contentDescription = label }
             .then(
                 if (enabled) {
                     Modifier.toggleable(
                         value = checked,
                         role = Role.Switch,
-                        interactionSource = interaction,
-                        indication = null,
-                        onValueChange = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            onCheckedChange(it)
-                        }
+                        onValueChange = onCheckedChange
                     )
                 } else {
                     Modifier
                 }
             )
     ) {
-        val stretch = (1f - kotlin.math.abs(progress * 2f - 1f)).coerceAtLeast(0f)
-        val knobW = 24f + 9f * stretch + 3f * press
-        val knobH = 24f + 2f * press - 2f * stretch
+        if (checked) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        if (size.width > 0f && size.height > 0f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Accent.copy(alpha = 0.35f), Color.Transparent),
+                                    center = Offset(size.width * 0.72f, size.height / 2f),
+                                    radius = (size.width * 0.55f).coerceAtLeast(1f)
+                                )
+                            )
+                        }
+                    }
+            )
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = (4f + (58f - 8f - knobW) * progress.coerceIn(-0.05f, 1.05f)).dp)
-                .size(knobW.dp, knobH.dp)
+                .offset(x = knobOffset)
+                .size(24.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.White, androidx.compose.ui.graphics.lerp(Color(0xFFB9C2CE), Color(0xFFD9F3FF), progress.coerceIn(0f, 1f)))
+                        listOf(Color.White.copy(alpha = 0.95f), knobColor)
                     )
-                )
-        )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) Color(0xFF05202B) else Color.Black.copy(alpha = 0.25f))
+            )
+        }
     }
 }
 

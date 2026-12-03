@@ -130,7 +130,7 @@ fun OnboardingScreen(
                     )
                 }
                 GlassButton(
-                    text = if (step == 4) "ENTER NEXOS" else "CONTINUE",
+                    text = if (step == 4) "ENTER AETHER" else "CONTINUE",
                     onClick = {
                         if (step == 4) onComplete() else step += 1
                     },
@@ -164,7 +164,7 @@ private fun StepIntro() {
     )
     Spacer(modifier = Modifier.height(20.dp))
     Text(
-        text = "Nexos OS",
+        text = "AETHER OS",
         color = PeakTokens.Color.TextPrimary,
         fontSize = 28.sp,
         fontWeight = FontWeight.ExtraBold,
@@ -358,7 +358,7 @@ private fun StepPermissions() {
     )
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-        text = "Nexos works without any of these. Each one adds a specific capability and is " +
+        text = "AETHER works without any of these. Each one adds a specific capability and is " +
             "requested only when you open the screen that needs it.",
         color = PeakTokens.Color.TextSecondary,
         fontSize = 11.sp,
@@ -404,7 +404,7 @@ private fun StepReady() {
     PeakCore(
         active = true,
         value = "READY",
-        label = "NEXOS",
+        label = "AETHER",
         sublabel = "Telemetry starts when a game is detected",
         coreSize = 168.dp,
         quality = EffectQuality.MEDIUM,

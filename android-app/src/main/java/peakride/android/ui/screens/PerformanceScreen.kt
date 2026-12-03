@@ -73,7 +73,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
         if (!hasAnyData) {
             EmptyState(
                 title = "WAITING FOR TELEMETRY",
-                message = "The device has not returned a reading yet. Nexos samples on a background " +
+                message = "The device has not returned a reading yet. AETHER samples on a background " +
                     "thread and publishes only what Android reports — nothing is filled in.",
                 actionLabel = null,
                 onAction = null
@@ -196,7 +196,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
                     "Frame timing is read from dumpsys gfxinfo through Shizuku while a detected game is in the foreground."
                 } else {
                     "Frame timing needs Shizuku permission and a detected foreground game. Without them it stays " +
-                        "Unavailable — Nexos never estimates frame rates."
+                        "Unavailable — AETHER never estimates frame rates."
                 },
                 color = PeakTokens.Color.TextMuted,
                 fontSize = 10.sp,
@@ -225,7 +225,7 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        GlassSection(title = "Nexos intelligence", subtitle = "Bottleneck assessment from current telemetry") {
+        GlassSection(title = "AETHER intelligence", subtitle = "Bottleneck assessment from current telemetry") {
             PeakGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 spec = GlassSpec(depth = GlassDepth.RAISED, glow = 0.14f, cornerRadius = 16f),
@@ -275,10 +275,11 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
                 title = "Raw snapshot",
                 subtitle = "Every tracked field, exactly as the sampler returned it"
             ) {
-                RawField("fps", t.fps?.toString())
-                RawField("frameTimeMs", t.frameTimeMs?.toString())
-                RawField("frameP1LowMs", t.frameP1LowMs?.toString())
-                RawField("frameP01LowMs", t.frameP01LowMs?.toString())
+                val noFrames = frameReason(LiveMetrics.gameState.value != null)
+                RawField("fps", t.fps?.toString() ?: noFrames)
+                RawField("frameTimeMs", t.frameTimeMs?.toString() ?: noFrames)
+                RawField("frameP1LowMs", t.frameP1LowMs?.toString() ?: noFrames)
+                RawField("frameP01LowMs", t.frameP01LowMs?.toString() ?: noFrames)
                 RawField("frameDataAvailable", t.frameDataAvailable.toString())
                 RawField("cpuUtilPercent", t.cpuUtilPercent?.toString())
                 RawField("gpuUtilPercent", t.gpuUtilPercent?.toString())
@@ -289,19 +290,26 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
                 RawField("thermalSeverity", t.thermalSeverity?.toString())
                 RawField("refreshRateHz", t.refreshRateHz?.toString())
                 RawField("pingMs", t.pingMs?.toString())
-                RawField("storageIoBytesPerSec", t.storageIoBytesPerSec?.toString())
+                RawField("storageIoBytesPerSec", t.storageIoBytesPerSec?.toString() ?: "warming up / blocked by device")
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Nexos never shows a performance score without measured session data, and never " +
+            text = "AETHER never shows a performance score without measured session data, and never " +
                 "disables thermal protection to gain a number.",
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,
             lineHeight = 15.sp
         )
     }
+}
+
+/** Why frame data is empty. Android only exposes another app's frame timing to the shell user. */
+private fun frameReason(gameForeground: Boolean): String = when {
+    !gameForeground -> "no game in foreground"
+    !peakride.android.shizuku.ShizukuManager.shellReady -> "needs Shizuku/ADB for game frames"
+    else -> "no frames reported yet"
 }
 
 @Composable

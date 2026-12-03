@@ -54,7 +54,7 @@ fun GyroCenterSettings(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(14.dp))
         GlassSection(title = "Game injection", subtitle = "Capability boundary") {
-            Text("Nexos can read the sensor and tune its own controls, but Android does not provide a universal API for rewriting a game's private gyro stream. Injection requires game-specific support, accessibility/root or OEM APIs. Nexos will not fake it.", color = PeakTokens.Color.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("AETHER can read the sensor and tune its own controls, but Android does not provide a universal API for rewriting a game's private gyro stream. Injection requires game-specific support, accessibility/root or OEM APIs. AETHER will not fake it.", color = PeakTokens.Color.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }

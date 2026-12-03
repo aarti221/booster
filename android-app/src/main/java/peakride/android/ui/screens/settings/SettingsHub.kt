@@ -77,11 +77,7 @@ fun SettingsHub(modifier: Modifier = Modifier, onOpenCategory: (String) -> Unit 
     val controller = LocalGlassController.current
     val config = controller?.config
     val modules = listOf(
-        SettingModule("Account & Profile", "Account & Profile", "Plan, entitlements and coupon redemption", Icons.Filled.Person, "OPEN"),
-        SettingModule("Premium", "Premium", "Rewarded access, plans and entitlement status", Icons.Filled.Star, "OPEN"),
         SettingModule("ADB & Elevated", "ADB & Elevated", "Wireless debugging, Shizuku and verified elevated session", Icons.Filled.Terminal, "OPEN"),
-        SettingModule("Shell Terminal", "Shell Terminal", "Run commands through the Shizuku shell service and see why telemetry is unavailable", Icons.Filled.Terminal, "OPEN"),
-        SettingModule("Gyro Center", "Gyro Center", "Live sensor, sensitivity and per-game controls", Icons.Filled.ScreenRotation, "OPEN"),
         SettingModule("Device", "Device", "Processor, GPU, RAM, display and battery report", Icons.Filled.Smartphone, "OPEN"),
         SettingModule("Adaptive Engine", "Adaptive Engine", "Bottleneck detection, transactions and rollback", Icons.Filled.Tune, "OPEN"),
         SettingModule("Display & Smoothness", "Display & Smoothness", "Refresh rate, frame pacing and animation cost", Icons.Filled.Speed, "OPEN"),
@@ -89,17 +85,13 @@ fun SettingsHub(modifier: Modifier = Modifier, onOpenCategory: (String) -> Unit 
         SettingModule("Thermal & Battery", "Thermal & Battery", "Thermal protection and battery-aware behaviour", Icons.Filled.Thermostat, "OPEN"),
         SettingModule("Memory", "Memory", "RAM and zRAM awareness, background workload", Icons.Filled.Memory, "OPEN"),
         SettingModule("Games", "Games", "Detection, profiles and launch optimisation", Icons.Filled.SportsEsports, "OPEN"),
-        SettingModule("Overlay", "Overlay", "In-game HUD metrics, position and opacity", Icons.Filled.Gamepad, "OPEN"),
-        SettingModule("Input", "Input", "Controller, keyboard and mouse mapping", Icons.Filled.Gamepad, "OPEN"),
-        SettingModule("Network", "Network", "Ping, jitter and stability alerts", Icons.Filled.Wifi, "OPEN"),
-        SettingModule("Call Mode", "Call Mode", "Gaming call handling, opt-in only", Icons.Filled.Call, "OPEN"),
-        SettingModule("Visual Lab", "Glass Lab", "Material, density, depth, motion and presets", Icons.Filled.Palette, "OPEN"),
+        SettingModule("Overlay", "Overlay", "Gaming Swipe Panel, HUD metrics, edge dock and opacity", Icons.Filled.Gamepad, "OPEN"),
+        SettingModule("Network", "Network", "Ping, jitter, packet loss and live diagnostics", Icons.Filled.Wifi, "OPEN"),
         SettingModule("Permissions", "Permissions", "Overlay, usage access, notifications, Shizuku, root", Icons.Filled.Security, "REVIEW"),
         SettingModule("Privacy & Security", "Privacy & Security", "Local telemetry, crash reports and data export", Icons.Filled.Security, "OPEN"),
         SettingModule("Notifications", "Notifications", "Performance, thermal and session alerts", Icons.Filled.Notifications, "OPEN"),
         SettingModule("Data & Storage", "Data & Storage", "Cache, export, history and reset", Icons.Filled.Storage, "OPEN"),
         SettingModule("Advanced", "Advanced", "Capability matrix, simulation, debug telemetry", Icons.Filled.Build, "OPEN"),
-        SettingModule("Update Center", "Update Center", "Stable, Beta and Developer release channels", Icons.Filled.SystemUpdate, "CHECK"),
         SettingModule("About", "About", "Version, licences, privacy, terms, changelog", Icons.Filled.Info, "OPEN")
     )
 

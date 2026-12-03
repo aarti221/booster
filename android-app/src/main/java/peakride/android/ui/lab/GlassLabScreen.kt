@@ -95,7 +95,7 @@ fun GlassLabScreen(modifier: Modifier = Modifier) {
             // ── Live preview ─────────────────────────────────────────────────────────
             GlassSection(
                 title = "Live preview",
-                subtitle = "Same renderer used by every Nexos surface"
+                subtitle = "Same renderer used by every AETHER surface"
             ) {
                 PeakGlassSurface(
                     modifier = Modifier.fillMaxWidth(),

@@ -56,7 +56,7 @@ object PeakTokens {
         val TextPrimary = Color(0xFFFFFFFF)
         val TextSecondary = Color(0xFF9AA5B1)
         val TextMuted = Color(0xFF5A6470)
-        val AccentPrimary = Color(0xFF3D8BFF) // NEXOS electric blue
+        val AccentPrimary = Color(0xFF3D8BFF) // AETHER electric blue
         val AccentGlow = Color(0x223D8BFF)
         val EdgeGlow = Color(0x33FFFFFF)
         val GlassBorder = Color(0x2AFFFFFF)

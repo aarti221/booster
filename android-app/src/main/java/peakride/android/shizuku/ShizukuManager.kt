@@ -26,7 +26,7 @@ data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String
 object ShizukuManager {
     const val REQUEST_CODE = 1001
     /** Bump whenever IPeakShell or PeakShellService changes so Shizuku restarts the old service. */
-    private const val SERVICE_VERSION = 7
+    private const val SERVICE_VERSION = 6
     private const val BIND_TIMEOUT_MS = 8000L
 
     private var appContext: Context? = null
@@ -129,7 +129,7 @@ object ShizukuManager {
             isAvailable = granted && binderAlive
             lastError = when {
                 !binderAlive -> "Shizuku binder not available. Is the Shizuku service running?"
-                !granted -> "Shizuku permission not granted to Nexos."
+                !granted -> "Shizuku permission not granted to AETHER."
                 else -> lastError
             }
             isRoot = isAvailable && Shizuku.getUid() == 0
@@ -218,13 +218,7 @@ object ShizukuManager {
             val set = applyPerformanceOperation("gamemode.performance", pkg)
             val back = callDiagnostic("gamemode.get", pkg)?.output?.trim().orEmpty()
             parts += when {
-                set?.ok != true -> {
-                    val why = set?.output?.trim().orEmpty()
-                    if (why.contains("not supported", ignoreCase = true))
-                        "Game Mode: this game doesn't offer Performance mode (Android only allows it for games that opt in)"
-                    else if (why.isBlank()) "Game Mode: unavailable on this device"
-                    else "Game Mode: not applied (${why.take(60)})"
-                }
+                set?.ok != true -> "Game Mode: rejected (${set?.output?.trim()?.take(60).orEmpty()})"
                 back.contains("performance", ignoreCase = true) || Regex("\\b2\\b").containsMatchIn(back) ->
                     "Game Mode: PERFORMANCE (verified)"
                 back.isBlank() -> "Game Mode: accepted (could not read back)"
@@ -239,49 +233,20 @@ object ShizukuManager {
             bucket != null -> "Standby: accepted, system reports bucket $bucket"
             else -> "Standby: accepted (could not read back)"
         }
-        parts += trimLine(callDiagnostic("bg.trim", ""))
-        parts += refreshLockLine()
-        return parts.joinToString("\n")
+        return parts.joinToString(" · ")
     }
 
-    private fun parseKv(text: String): Map<String, String> =
-        text.lines().mapNotNull { line ->
-            val i = line.indexOf('=')
-            if (i > 0) line.substring(0, i).trim() to line.substring(i + 1).trim() else null
-        }.toMap()
-
-    /** Reports how much RAM clearing background processes really freed, measured, not assumed. */
-    private fun trimLine(r: ShellResult?): String {
-        if (r == null || r.exitCode != 0) return "Background: could not clear (${r?.stderr?.trim()?.take(40).orEmpty()})"
-        val kv = parseKv(r.stdout)
-        val before = kv["bg.before_kb"]?.toLongOrNull() ?: -1L
-        val after = kv["bg.after_kb"]?.toLongOrNull() ?: -1L
-        if (before < 0 || after < 0) return "Background: cleared (free RAM could not be measured)"
-        val freedMb = (after - before) / 1024
-        return if (freedMb >= 20) "Background: cleared, +$freedMb MB free (${after / 1024} MB available)"
-        else "Background: already clean (${after / 1024} MB available)"
-    }
-
-    private fun refreshLockLine(): String {
-        val ctx = appContext ?: return "Refresh: unavailable"
-        val display = (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
-            .getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return "Refresh: unavailable"
-        val maxHz = if (Build.VERSION.SDK_INT >= 30) display.supportedModes.maxOfOrNull { it.refreshRate } ?: display.refreshRate
-        else display.refreshRate
-        val hz = Math.round(maxHz)
-        val r = callDiagnostic("refresh.lock", hz.toString())
-        val kv = parseKv(r?.stdout.orEmpty())
-        val verified = r?.exitCode == 0 && kv["refresh.min"]?.toFloatOrNull()?.let { Math.round(it) == hz } == true
-        return if (verified) "Refresh: floor set to $hz Hz (setting verified; Android picks the rate per app)"
-        else "Refresh: this phone did not accept the setting"
-    }
-
-    /** Undo what applyAndVerifyBoost changed. Cleared background apps simply start again when needed. */
+    /** Restore standard game mode + standby bucket after a boost; returns honest per-step status. */
     fun restoreBoost(pkg: String): String {
         if (!shellReady) return "Shell service not connected"
-        val standby = applyPerformanceOperation("standby.working", pkg)?.ok == true
-        val refresh = callDiagnostic("refresh.reset", "")?.exitCode == 0
-        return "Standby: ${if (standby) "restored" else "not restored"}\nRefresh: ${if (refresh) "back to automatic" else "not reset"}"
+        val parts = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 31) {
+            val m = applyPerformanceOperation("gamemode.standard", pkg)
+            parts += if (m?.ok == true) "Game Mode: STANDARD (restored)" else "Game Mode: restore failed"
+        }
+        val s = applyPerformanceOperation("standby.active", pkg)
+        parts += if (s?.ok == true) "Standby: working set restored" else "Standby: restore failed"
+        return parts.joinToString(" · ")
     }
 
     /** Average fps from SurfaceFlinger TimeStats (works where `--latency` was removed). */

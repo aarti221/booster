@@ -34,6 +34,7 @@ import peakride.android.engine.AdaptiveEngineAdapter
 import peakride.android.engine.AutoOptimizer
 import peakride.core.capabilities.DevicePerformanceProfile
 import peakride.android.permissions.LivePermissions
+import peakride.android.session.AndroidSessionManager
 import peakride.android.session.SessionRecorder
 import peakride.android.settings.SettingsStore
 import peakride.android.telemetry.LiveMetrics
@@ -54,7 +55,7 @@ import peakride.android.ui.screens.LandscapeGameCenterScreen
 
 class MainActivity : ComponentActivity() {
     private val metricsHandler = Handler(Looper.getMainLooper())
-    private val telemetryThread = HandlerThread("NexosTelemetry", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    private val telemetryThread = HandlerThread("AETHERTelemetry", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
     private val telemetryHandler = Handler(telemetryThread.looper)
     private val sampleInProgress = AtomicBoolean(false)
     private var metricsRunning = false
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                                 LivePermissions.publish(permissions)
                                 AutoOptimizer.maybeOptimize(this@MainActivity, metrics.game)
                                 SessionRecorder.onSample(this@MainActivity, metrics.game, metrics.telemetry)
+                                AndroidSessionManager.onGameTick(this@MainActivity, metrics.game, metrics.telemetry)
                             }
                         }
                     } catch (_: Exception) {
@@ -81,7 +83,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            metricsHandler.postDelayed(this, 1000L)
+            metricsHandler.postDelayed(this, 2000L)
         }
     }
 
@@ -102,6 +104,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Re-query special app access after returning from Android Settings; grants may be revoked.
+        runCatching { LivePermissions.refresh(this) }
         LiveMetrics.onShizukuChanged()
     }
 

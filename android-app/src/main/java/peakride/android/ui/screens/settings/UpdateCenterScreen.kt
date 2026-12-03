@@ -46,7 +46,7 @@ fun UpdateCenterScreen(modifier: Modifier = Modifier) {
             status = when {
                 result.isFailure -> "Update check failed: ${result.exceptionOrNull()?.message ?: "network error"}"
                 release == null -> "No release metadata returned"
-                release!!.versionCode <= BuildConfig.VERSION_CODE -> "Nexos is up to date on $channel"
+                release!!.versionCode <= BuildConfig.VERSION_CODE -> "AETHER is up to date on $channel"
                 else -> "Update available: ${release!!.versionName}"
             }
             busy = false
@@ -67,7 +67,7 @@ fun UpdateCenterScreen(modifier: Modifier = Modifier) {
         release?.let { info ->
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Nexos ${info.versionName}", style = MaterialTheme.typography.titleLarge)
+                    Text("AETHER ${info.versionName}", style = MaterialTheme.typography.titleLarge)
                     Text("Build ${info.versionCode}")
                     Text(info.changelog)
                     Button(onClick = {
@@ -83,7 +83,7 @@ fun UpdateCenterScreen(modifier: Modifier = Modifier) {
                                 if (file == null) {
                                     status = "Download/verification failed: ${fileResult.exceptionOrNull()?.message ?: "unknown error"}"
                                 } else if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-                                    status = "Allow Nexos to install unknown apps, then tap INSTALL UPDATE again"
+                                    status = "Allow AETHER to install unknown apps, then tap INSTALL UPDATE again"
                                     context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 } else {
                                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
@@ -105,7 +105,7 @@ fun UpdateCenterScreen(modifier: Modifier = Modifier) {
 private fun fetchRelease(channel: String): Result<ReleaseInfo> = runCatching {
     require(channel in setOf("stable", "beta", "dev"))
     val base = BuildConfig.UPDATE_BASE_URL.trimEnd('/')
-    require(base.startsWith("https://") && !base.contains("YOUR-DOMAIN")) { "Configure NEXOS_UPDATE_BASE_URL in gradle.properties" }
+    require(base.startsWith("https://") && !base.contains("YOUR-DOMAIN")) { "Configure AETHER_UPDATE_BASE_URL in gradle.properties" }
     val connection = (URL("$base/$channel.json").openConnection() as HttpURLConnection).apply {
         connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
     }

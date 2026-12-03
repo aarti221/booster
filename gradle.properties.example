@@ -1,2 +1,0 @@
-# Copy the following property into gradle.properties and replace with your own HTTPS host.
-PEAKRIDE_UPDATE_BASE_URL=https://YOUR-HOST/peakride/updates
