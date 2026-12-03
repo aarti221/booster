@@ -17,19 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import peakride.android.shizuku.ShizukuManager
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -279,9 +269,6 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
-        PeakTerminalPanel()
-
         if (rawTelemetry) {
             Spacer(modifier = Modifier.height(18.dp))
             GlassSection(
@@ -313,63 +300,6 @@ fun PerformanceScreen(modifier: Modifier = Modifier) {
             color = PeakTokens.Color.TextMuted,
             fontSize = 10.sp,
             lineHeight = 15.sp
-        )
-    }
-}
-
-@Composable
-private fun PeakTerminalPanel() {
-    var command by remember { mutableStateOf("help") }
-    var output by remember { mutableStateOf("PeakRide Command Core\nRead-only diagnostic shell. Type help to list commands.") }
-    var running by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    GlassSection(title = "Command Core", subtitle = "Shizuku-backed diagnostic terminal · allowlisted commands") {
-        Text(
-            text = "${if (ShizukuManager.shellReady) "● SHELL CONNECTED" else "○ SHELL NOT CONNECTED"}  ·  ${if (ShizukuManager.isRoot) "ROOT" else "SHELL / APP"}",
-            color = if (ShizukuManager.shellReady) PeakTokens.Color.Success else PeakTokens.Color.TextMuted,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFF080D14), RoundedCornerShape(12.dp)).padding(12.dp)
-        ) {
-            Text(
-                text = output,
-                color = androidx.compose.ui.graphics.Color(0xFF9FE3B1),
-                fontSize = 10.sp,
-                lineHeight = 15.sp
-            )
-        }
-        TextField(
-            value = command,
-            onValueChange = { command = it.take(160) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("peakride@android:~$") }
-        )
-        Button(
-            onClick = {
-                if (!running) {
-                    running = true
-                    val requested = command
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { ShizukuManager.executeTerminalCommand(requested) }
-                        output = "> $requested\n$result"
-                        running = false
-                    }
-                }
-            },
-            enabled = !running,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = PeakTokens.Color.AccentPrimary)
-        ) {
-            Text(if (running) "RUNNING…" else "EXECUTE DIAGNOSTIC")
-        }
-        Text(
-            text = "This terminal intentionally rejects arbitrary shell scripts and destructive commands. Optimization actions require a separate capability check and confirmation.",
-            color = PeakTokens.Color.TextMuted,
-            fontSize = 10.sp,
-            lineHeight = 14.sp
         )
     }
 }

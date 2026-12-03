@@ -80,11 +80,16 @@ fun AdvancedSettings(modifier: Modifier = Modifier) {
                 )
                 Text(
                     text = when {
-                        ShizukuManager.isAvailable && ShizukuManager.isRoot -> "ROOT SHELL"
-                        ShizukuManager.isAvailable -> "SHELL"
+                        ShizukuManager.shellReady && ShizukuManager.isRoot -> "ROOT SHELL"
+                        ShizukuManager.shellReady -> "SHELL"
+                        ShizukuManager.isAvailable -> "GRANTED, NOT CONNECTED"
                         else -> "NOT GRANTED"
                     },
-                    color = if (ShizukuManager.isAvailable) PeakTokens.Color.Success else PeakTokens.Color.TextMuted,
+                    color = when {
+                        ShizukuManager.shellReady -> PeakTokens.Color.Success
+                        ShizukuManager.isAvailable -> PeakTokens.Color.Warning
+                        else -> PeakTokens.Color.TextMuted
+                    },
                     fontSize = 9.sp,
                     letterSpacing = 0.9.sp
                 )

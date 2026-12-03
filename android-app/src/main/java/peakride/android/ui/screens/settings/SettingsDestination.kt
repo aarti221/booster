@@ -75,6 +75,7 @@ fun SettingsDestination(
             when (title) {
                 "Premium" -> PremiumCenterScreen(Modifier.weight(1f))
                 "ADB & Elevated" -> ADBElevatedSettings(Modifier.weight(1f))
+                "Shell Terminal" -> ShellTerminalScreen(Modifier.weight(1f))
                 "Gyro Center" -> GyroCenterSettings(Modifier.weight(1f))
                 "Account & Profile" -> Column(Modifier.weight(1f)) {
                     GlassButton(

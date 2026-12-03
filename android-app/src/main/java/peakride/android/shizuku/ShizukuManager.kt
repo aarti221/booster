@@ -6,6 +6,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import peakride.android.shell.IPeakShell
 import peakride.android.shell.PeakShellService
 import peakride.core.entitlement.CapabilityState
@@ -24,15 +25,26 @@ data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String
  */
 object ShizukuManager {
     const val REQUEST_CODE = 1001
+    /** Bump whenever IPeakShell or PeakShellService changes so Shizuku restarts the old service. */
+    private const val SERVICE_VERSION = 2
+    private const val BIND_TIMEOUT_MS = 8000L
 
     private var appContext: Context? = null
     private var shellBinder: IBinder? = null
     @Volatile private var shellBinding: Boolean = false
+    @Volatile private var bindStartedAt: Long = 0L
+    private var listenersAdded = false
+
+    /** Last reason the Shizuku handshake or shell service failed. Shown in the terminal screen. */
+    @Volatile
+    var lastError: String? = null
+        private set
 
     private val shellConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             shellBinding = false
             shellBinder = service?.takeIf { it.isBinderAlive }
+            if (shellBinder != null) lastError = null
             synchronized(capabilityMatrix) {
                 capabilityMatrix["shizuku.shell"] = if (shellReady) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE
                 capabilityMatrix["telemetry.gfxinfo"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
@@ -49,6 +61,7 @@ object ShizukuManager {
         }
 
         override fun onBindingDied(name: ComponentName?) {
+            lastError = "Shell service binding died."
             shellBinder = null
             shellBinding = false
             synchronized(capabilityMatrix) {
@@ -58,6 +71,7 @@ object ShizukuManager {
         }
 
         override fun onNullBinding(name: ComponentName?) {
+            lastError = "Shell service returned a null binder."
             shellBinder = null
             shellBinding = false
             synchronized(capabilityMatrix) {
@@ -81,6 +95,17 @@ object ShizukuManager {
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        if (listenersAdded) return
+        try {
+            // Without these, a Shizuku that starts after PeakRide (or a permission granted in the
+            // Shizuku app) is never noticed until something else happens to call verifyService().
+            Shizuku.addBinderReceivedListenerSticky { verifyService() }
+            Shizuku.addBinderDeadListener { reset() }
+            Shizuku.addRequestPermissionResultListener { _, _ -> verifyService() }
+            listenersAdded = true
+        } catch (t: Throwable) {
+            lastError = "Shizuku listeners: ${t.message}"
+        }
     }
 
     /** Verify binder and permission, then bind the shell user service. */
@@ -94,6 +119,11 @@ object ShizukuManager {
             val granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
             val binderAlive = try { Shizuku.getBinder() != null } catch (t: Throwable) { false }
             isAvailable = granted && binderAlive
+            lastError = when {
+                !binderAlive -> "Shizuku binder not available. Is the Shizuku service running?"
+                !granted -> "Shizuku permission not granted to PeakRide."
+                else -> lastError
+            }
             isRoot = isAvailable && Shizuku.getUid() == 0
 
             capabilityMatrix.clear()
@@ -109,6 +139,7 @@ object ShizukuManager {
             }
             isAvailable
         } catch (t: Throwable) {
+            lastError = "verifyService: ${t.message ?: t.javaClass.simpleName}"
             reset()
             false
         }
@@ -147,21 +178,63 @@ object ShizukuManager {
     }
 
 
-    /** Read the currently resumed Android activity through a fixed, read-only dumpsys query. */
-    fun readForegroundPackage(): String? {
+    /** GPU busy percentage (Adreno kgsl) through the shell service; stdout is "gpu.percent=N". */
+    fun readGpuBusy(): ShellResult? = callDiagnostic("gpu.busy", "")
+
+    /** SurfaceFlinger frame timestamps for a game layer; used when gfxinfo has no data. */
+    fun readSurfaceLatency(packageName: String): ShellResult? {
+        if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
+        return callDiagnostic("sf.latency", packageName)
+    }
+
+    /** Developer terminal. Free-form `sh -c` in the Shizuku service. Null when the service is down. */
+    fun runTerminal(command: String): ShellResult? {
         val binder = shellBinder
         if (!isAvailable || binder == null || !binder.isBinderAlive) return null
         return try {
-            val raw = IPeakShell.Stub.asInterface(binder).diagnostic("foreground", "")
-            val parts = raw.split(PeakShellService.SEP, limit = 3)
-            if ((parts.firstOrNull()?.toIntOrNull() ?: -1) != 0) return null
-            val output = parts.getOrNull(1).orEmpty()
-            val patterns = listOf(
-                Regex("(?:mResumedActivity|topResumedActivity|ResumedActivity)[^\\n]*?\\b([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)/"),
-                Regex("ActivityRecord\\{[^}]*?\\b([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)/")
-            )
-            patterns.firstNotNullOfOrNull { pattern -> pattern.find(output)?.groupValues?.getOrNull(1) }
+            decode(IPeakShell.Stub.asInterface(binder).execute(command))
+        } catch (t: Throwable) {
+            lastError = "terminal: ${t.message ?: t.javaClass.simpleName}"
+            null
+        }
+    }
+
+    /** "uid=2000 sdk=36 ..." from the live service, or null if it is not connected. */
+    fun serviceInfo(): String? {
+        val binder = shellBinder ?: return null
+        if (!binder.isBinderAlive) return null
+        return try { IPeakShell.Stub.asInterface(binder).info() } catch (_: Throwable) { null }
+    }
+
+    /** One-line state for UI: why the shell is or is not ready. */
+    fun statusLine(): String = when {
+        shellReady -> "SHELL READY"
+        isAvailable && shellBinding -> "CONNECTING TO SHELL SERVICE"
+        isAvailable -> "PERMISSION OK, SERVICE NOT CONNECTED"
+        else -> "SHIZUKU NOT CONNECTED"
+    }
+
+    /** Drop the current service and bind a fresh one (use when status stays on CONNECTING). */
+    @Synchronized
+    fun restartShell() {
+        try { userServiceArgs()?.let { Shizuku.unbindUserService(it, shellConnection, true) } } catch (_: Throwable) {}
+        shellBinder = null
+        shellBinding = false
+        lastError = null
+        verifyService()
+    }
+
+    private fun callDiagnostic(operation: String, argument: String): ShellResult? {
+        val binder = shellBinder
+        if (!isAvailable || binder == null || !binder.isBinderAlive) return null
+        return try {
+            decode(IPeakShell.Stub.asInterface(binder).diagnostic(operation, argument))
         } catch (_: Throwable) { null }
+    }
+
+    private fun decode(raw: String): ShellResult {
+        val parts = raw.split(PeakShellService.SEP, limit = 3)
+        return ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrNull(1) ?: "", parts.getOrNull(2) ?: "")
     }
 
     /** Read the aggregate CPU counters through Shizuku shell; null if unavailable. */
@@ -173,32 +246,6 @@ object ShizukuManager {
             val parts = raw.split(PeakShellService.SEP, limit = 3)
             ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrNull(1) ?: "", parts.getOrNull(2) ?: "")
         } catch (_: Throwable) { null }
-    }
-
-    /** Small read-only command vocabulary for PeakRide's embedded terminal. Never accepts shell syntax. */
-    fun executeTerminalCommand(input: String): String {
-        val parts = input.trim().split(Regex("\\s+"))
-        return when (parts.firstOrNull()?.lowercase()) {
-            "", "help" -> "Available commands:\nhelp\nstatus\ninspect\ncpu\nforeground\ngfxinfo <package.name>\n\nOnly PeakRide-allowlisted read-only diagnostics are accepted."
-            "status" -> "Shizuku permission: ${if (isAvailable) "GRANTED" else "NOT GRANTED"}\nShell service: ${if (shellReady) "CONNECTED" else "NOT CONNECTED"}\nIdentity: ${if (isRoot) "root" else if (isAvailable) "shell (UID 2000)" else "app"}"
-            "inspect" -> "MODEL: ${Build.MANUFACTURER} ${Build.MODEL}\nDEVICE: ${Build.DEVICE}\nANDROID: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nABI: ${Build.SUPPORTED_ABIS.joinToString()}\nCPU CORES: ${Runtime.getRuntime().availableProcessors()}\nSHIZUKU: ${if (shellReady) "READY" else "UNAVAILABLE"}"
-            "cpu" -> {
-                val result = readCpuStat()
-                if (result == null) "ERROR: Shizuku shell is not connected."
-                else if (!result.ok) "ERROR: ${result.stderr.ifBlank { "Cannot read /proc/stat" }}"
-                else result.stdout.lineSequence().firstOrNull { it.startsWith("cpu ") } ?: "ERROR: /proc/stat returned no aggregate CPU row."
-            }
-            "foreground" -> readForegroundPackage()?.let { "Foreground package: $it" } ?: "No foreground package returned. Check Shizuku shell connection."
-            "gfxinfo" -> {
-                val pkg = parts.getOrNull(1)
-                if (pkg == null || !Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(pkg)) "Usage: gfxinfo com.example.game"
-                else readFrameStats(pkg)?.let { result ->
-                    if (result.ok) "${result.stdout.take(7000)}${if (result.stdout.length > 7000) "\n… output truncated …" else ""}"
-                    else "ERROR: ${result.stderr.ifBlank { "gfxinfo failed (exit ${result.exitCode})" }}"
-                } ?: "ERROR: Shizuku shell unavailable."
-            }
-            else -> "Unknown command. Type 'help'. Raw shell commands are disabled for device safety."
-        }
     }
 
     /** Execute one PeakRide-owned, parameterized performance operation. No arbitrary shell input. */
@@ -213,16 +260,30 @@ object ShizukuManager {
         } catch (_: Throwable) { null }
     }
 
+    private fun userServiceArgs(): Shizuku.UserServiceArgs? {
+        val ctx = appContext ?: return null
+        return Shizuku.UserServiceArgs(ComponentName(ctx.packageName, PeakShellService::class.java.name))
+            .daemon(false)
+            .tag("peakride-shell")
+            .version(SERVICE_VERSION)
+    }
+
     private fun bindShell() {
-        val ctx = appContext ?: return
-        if (shellReady || shellBinding) return
+        if (shellReady) return
+        // A bind that never calls back (service process crashed on start) used to leave
+        // shellBinding stuck at true forever, so it was never retried. Time it out.
+        if (shellBinding && SystemClock.elapsedRealtime() - bindStartedAt < BIND_TIMEOUT_MS) return
+        val args = userServiceArgs() ?: return
         try {
+            if (shellBinding) {
+                lastError = "Shell service did not answer in ${BIND_TIMEOUT_MS / 1000}s; retrying."
+                try { Shizuku.unbindUserService(args, shellConnection, true) } catch (_: Throwable) {}
+            }
             shellBinding = true
-            val args = Shizuku.UserServiceArgs(
-                ComponentName(ctx.packageName, PeakShellService::class.java.name)
-            ).daemon(false).tag("peakride-shell").version(1)
+            bindStartedAt = SystemClock.elapsedRealtime()
             Shizuku.bindUserService(args, shellConnection)
         } catch (t: Throwable) {
+            lastError = "bindUserService: ${t.message ?: t.javaClass.simpleName}"
             shellBinder = null
             shellBinding = false
         }

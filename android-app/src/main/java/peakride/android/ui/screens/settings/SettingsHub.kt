@@ -80,6 +80,7 @@ fun SettingsHub(modifier: Modifier = Modifier, onOpenCategory: (String) -> Unit 
         SettingModule("Account & Profile", "Account & Profile", "Plan, entitlements and coupon redemption", Icons.Filled.Person, "OPEN"),
         SettingModule("Premium", "Premium", "Rewarded access, plans and entitlement status", Icons.Filled.Star, "OPEN"),
         SettingModule("ADB & Elevated", "ADB & Elevated", "Wireless debugging, Shizuku and verified elevated session", Icons.Filled.Terminal, "OPEN"),
+        SettingModule("Shell Terminal", "Shell Terminal", "Run commands through the Shizuku shell service and see why telemetry is unavailable", Icons.Filled.Terminal, "OPEN"),
         SettingModule("Gyro Center", "Gyro Center", "Live sensor, sensitivity and per-game controls", Icons.Filled.ScreenRotation, "OPEN"),
         SettingModule("Device", "Device", "Processor, GPU, RAM, display and battery report", Icons.Filled.Smartphone, "OPEN"),
         SettingModule("Adaptive Engine", "Adaptive Engine", "Bottleneck detection, transactions and rollback", Icons.Filled.Tune, "OPEN"),
