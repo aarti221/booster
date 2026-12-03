@@ -18,6 +18,10 @@ class PeakShellService : IPeakShell.Stub() {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     arrayOf("dumpsys", "gfxinfo", argument, "framestats")
                 }
+                "cpu.stat" -> {
+                    require(argument.isEmpty()) { "Unexpected argument" }
+                    arrayOf("cat", "/proc/stat")
+                }
                 "gamemode.performance" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", "performance", argument) }
                 "gamemode.standard" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("cmd", "game", "mode", "standard", argument) }
                 "standby.active" -> { require(PACKAGE_NAME.matches(argument)); arrayOf("am", "set-standby-bucket", argument, "active") }
@@ -26,22 +30,19 @@ class PeakShellService : IPeakShell.Stub() {
                 else -> return encode(-1, "", "Unsupported diagnostic")
             }
             val process = Runtime.getRuntime().exec(command)
-            val exited: Boolean
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                exited = process.waitFor(EXEC_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            } else {
-                // Pre-O_MR1 there is no timed wait; fail closed as a timeout.
-                exited = false
-            }
+            // Drain both pipes while the process runs. Waiting before reading can deadlock when
+            // dumpsys emits more than the OS pipe buffer (common for gfxinfo framestats).
+            val stdout = java.util.concurrent.FutureTask<String> { process.inputStream.bufferedReader().use { it.readText() } }
+            val stderr = java.util.concurrent.FutureTask<String> { process.errorStream.bufferedReader().use { it.readText() } }
+            Thread(stdout, "peakride-shell-stdout").apply { isDaemon = true; start() }
+            Thread(stderr, "peakride-shell-stderr").apply { isDaemon = true; start() }
+            val exited = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1)
+                process.waitFor(EXEC_TIMEOUT_MS, TimeUnit.MILLISECONDS) else false
             if (!exited) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    process.destroyForcibly()
-                }
+                process.destroy()
                 encode(-1, "", "Command timed out")
             } else {
-                val out = process.inputStream.bufferedReader().use { it.readText() }
-                val err = process.errorStream.bufferedReader().use { it.readText() }
-                encode(process.exitValue(), out, err)
+                encode(process.exitValue(), stdout.get(1, TimeUnit.SECONDS), stderr.get(1, TimeUnit.SECONDS))
             }
         } catch (t: Throwable) {
             encode(-1, "", t.message ?: "Execution failed")

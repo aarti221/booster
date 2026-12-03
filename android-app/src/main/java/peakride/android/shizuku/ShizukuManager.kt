@@ -147,6 +147,17 @@ object ShizukuManager {
     }
 
 
+    /** Read the aggregate CPU counters through Shizuku shell; null if unavailable. */
+    fun readCpuStat(): ShellResult? {
+        val binder = shellBinder
+        if (!isAvailable || binder == null || !binder.isBinderAlive) return null
+        return try {
+            val raw = IPeakShell.Stub.asInterface(binder).diagnostic("cpu.stat", "")
+            val parts = raw.split(PeakShellService.SEP, limit = 3)
+            ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrNull(1) ?: "", parts.getOrNull(2) ?: "")
+        } catch (_: Throwable) { null }
+    }
+
     /** Execute one PeakRide-owned, parameterized performance operation. No arbitrary shell input. */
     fun applyPerformanceOperation(operation: String, packageName: String): ShellResult? {
         if (!isAvailable || !shellReady || !Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null

@@ -2,7 +2,7 @@ package peakride.android.telemetry
 
 import peakride.android.shizuku.ShizukuManager
 
-/** Real frame statistics parsed from `dumpsys gfxinfo <package> framestats`. */
+/** Frame intervals parsed from Android's gfxinfo PROFILEDATA block. */
 data class FrameStats(
     val frameCount: Int,
     val medianFrameMs: Double?,
@@ -12,10 +12,6 @@ data class FrameStats(
     val averageFps: Double?
 )
 
-/**
- * Reads frame data through Shizuku's shell identity. Without Shizuku this is unavailable —
- * we never substitute an estimate or a synthetic number.
- */
 object FrameStatsCollector {
     private val SAFE_PACKAGE = Regex("[A-Za-z0-9_.]+")
 
@@ -26,47 +22,44 @@ object FrameStatsCollector {
         return parse(result.stdout)
     }
 
-    /** Parse the ---PROFILEDATA--- CSV block. Visible for testing with captured output. */
+    /** Accepts AOSP/OEM header spellings: FrameCompleted, Frame Completed, Frame_Completed. */
     fun parse(output: String): FrameStats? {
         val lines = output.lineSequence().map { it.trim() }.toList()
-        val start = lines.indexOfFirst { it == "---PROFILEDATA---" }
-        if (start < 0 || start + 2 >= lines.size) return null
-        val header = lines[start + 1].split(",").map { it.trim() }
-        val completedIndex = header.indexOfFirst { it.contains("Frame Completed", ignoreCase = true) }
+        val start = lines.indexOfFirst { it.equals("---PROFILEDATA---", ignoreCase = true) }
+        if (start < 0 || start + 1 >= lines.size) return null
+        val header = splitCsv(lines[start + 1])
+        fun norm(value: String) = value.filter { it.isLetterOrDigit() }.lowercase()
+        val completedIndex = header.indexOfFirst { norm(it) in setOf("framecompleted", "completed", "framecompletion") }
         if (completedIndex < 0) return null
 
         val completed = mutableListOf<Long>()
-        var i = start + 2
-        while (i < lines.size && lines[i] != "---PROFILEDATA---") {
-            val cells = lines[i].split(",")
-            if (cells.size > completedIndex) {
-                val raw = cells[completedIndex].trim()
-                raw.toLongOrNull()?.let { completed += it }
-            }
-            i++
+        for (line in lines.drop(start + 2)) {
+            if (line.equals("---PROFILEDATA---", ignoreCase = true)) break
+            val cells = splitCsv(line)
+            val value = cells.getOrNull(completedIndex)?.trim()?.toLongOrNull() ?: continue
+            if (value > 0L && (completed.isEmpty() || value > completed.last())) completed += value
         }
         if (completed.size < 2) return null
 
-        val frameTimes = mutableListOf<Double>()
-        for (j in 1 until completed.size) {
-            val deltaMs = (completed[j] - completed[j - 1]) / 1_000_000.0
-            // Drop background gaps and nonsensical values; keep real frame intervals only.
-            if (deltaMs in 1.0..500.0) frameTimes += deltaMs
+        val intervals = completed.zipWithNext { a, b -> (b - a) / 1_000_000.0 }
+            .filter { it in 1.0..500.0 }
+        if (intervals.isEmpty()) return null
+        val sorted = intervals.sorted()
+        fun percentile(p: Double): Double {
+            // Low-FPS percentile: select the slowest p fraction of frame intervals.
+            val index = (kotlin.math.ceil((1.0 - p) * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)
+            return sorted[index]
         }
-        if (frameTimes.isEmpty()) return null
-
-        val descending = frameTimes.sortedByDescending { it }
-        fun percentile(fraction: Double): Double =
-            descending[(descending.size * fraction).toInt().coerceIn(0, descending.size - 1)]
-
-        val median = percentile(0.5)
+        val median = sorted[sorted.size / 2]
         return FrameStats(
-            frameCount = frameTimes.size,
+            frameCount = intervals.size,
             medianFrameMs = median,
             onePercentLowMs = percentile(0.01),
             pointOnePercentLowMs = percentile(0.001),
-            stutterCount = frameTimes.count { it > median * 2.0 },
-            averageFps = if (frameTimes.isNotEmpty()) 1000.0 / frameTimes.average() else null
+            stutterCount = intervals.count { it > median * 2.0 },
+            averageFps = 1000.0 / intervals.average()
         )
     }
+
+    private fun splitCsv(line: String): List<String> = line.split(',').map { it.trim().trim('"') }
 }

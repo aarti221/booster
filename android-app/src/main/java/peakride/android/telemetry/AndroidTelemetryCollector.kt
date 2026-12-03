@@ -115,26 +115,25 @@ object AndroidTelemetryCollector {
 
     private var previousCpu: Pair<Long, Long>? = null
 
-    /** Current utilisation from the delta between two /proc/stat reads, not a boot average. */
+    /** Uses shell-readable /proc/stat via Shizuku when available, then app-readable procfs. */
     private fun readCpuUtil(): Double? {
-        return try {
-            val first = java.io.File("/proc/stat").readLines().firstOrNull { it.startsWith("cpu ") }
-                ?: return null
-            val p = first.substring(4).trim().split(Regex("\\s+")).map { it.toLong() }
-            if (p.size < 4) return null
-            val active = p[0] + p[1] + p[2] + (p.getOrNull(5) ?: 0L) // user+nice+system+steal
-            val idle = p[3] + (p.getOrNull(4) ?: 0L)                  // idle+iowait
-            val total = active + idle
-            val prev = previousCpu
-            previousCpu = total to idle
-            if (prev == null || total <= prev.first) return null
-            val deltaTotal = total - prev.first
-            val deltaIdle = idle - prev.second
-            (100.0 * (deltaTotal - deltaIdle) / deltaTotal).coerceIn(0.0, 100.0)
-        } catch (e: Exception) {
-            null
-        }
+        val stat = try {
+            val shell = peakride.android.shizuku.ShizukuManager.readCpuStat()
+            if (shell?.ok == true) shell.stdout else java.io.File("/proc/stat").readText()
+        } catch (_: Exception) { return null }
+        val first = stat.lineSequence().firstOrNull { it.startsWith("cpu ") } ?: return null
+        val values = first.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+        if (values.size < 4) return null
+        val idle = values[3] + (values.getOrNull(4) ?: 0L)
+        val total = values.take(8).sum()
+        val previous = previousCpu
+        previousCpu = total to idle
+        if (previous == null || total <= previous.first || idle < previous.second) return null
+        val totalDelta = total - previous.first
+        val idleDelta = idle - previous.second
+        return (100.0 * (totalDelta - idleDelta) / totalDelta).coerceIn(0.0, 100.0)
     }
+
 }
 
 /** Single source of truth for the live metrics the UI renders. Refreshed from real readings only. */
