@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "2.2.0",
-  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.2.0/Nexos-2.2.0.apk",
-  "sha256": "ef992bdc03e765e1086f921b2ccb1d73644e42154fe80a9f7d400097e17ab89a",
-  "changelog": "Nexos 2.2.0: renamed from PeakRide to Nexos across the app; edge swipe panel, floating windows, adaptive glass smoothness and honest Shizuku telemetry remain included."
+  "versionCode": 9,
+  "versionName": "2.3.0",
+  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.3.0/Nexos-2.3.0.apk",
+  "sha256": "531f35867d81733836881af7bdffb489a2cd4cacece308dbb19d472fe88fc9dc",
+  "changelog": "Nexos 2.3.0: real measured background-process trim and verified refresh-rate lock through Shizuku, direct sysfs sensor fallbacks when Shizuku is unavailable, corrected whole-disk I/O counters, and the Nexos rename throughout."
 }
