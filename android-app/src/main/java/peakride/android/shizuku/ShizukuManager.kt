@@ -6,6 +6,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
+import rikka.shizuku.Shizuku
 import peakride.android.shell.IPeakShell
 import peakride.android.shell.PeakShellService
 import peakride.core.entitlement.CapabilityState
