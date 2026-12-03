@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "2.3.1",
-  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.3.1/Nexos-2.3.1.apk",
-  "sha256": "63669618ee41851c82be2f33f07f19f413186504d78acb956257755b74aaf47c",
-  "changelog": "Nexos 2.3.1: engineering baseline merged additively — NEXOS documentation set, electric-blue accent, tagline, plus the 2.3.0 measured boost/sensors features; stable in-app update signing retained."
+  "versionCode": 11,
+  "versionName": "2.3.2",
+  "apkUrl": "https://github.com/aarti221/booster/releases/download/v2.3.2/Nexos-2.3.2.apk",
+  "sha256": "d831182685c675722e04dbb1f543cfb5cfe42d4fe628682a6d4b38c5ac76ed33",
+  "changelog": "Nexos 2.3.2: NEXOS_COMPLETE_SOURCE merged additively (key mapper input, device capabilities, profiles, sessions, permission intelligence, network diagnostics, automation) plus fixed IntArray mapNotNull in new device repositories."
 }
