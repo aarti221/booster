@@ -40,7 +40,7 @@ class WindowsDashboard : JFrame("PeakRide — Game Command Center") {
         add(label("P  PEAKRIDE", 24, Color(0xF6C15A))); add(Box.createVerticalStrut(6)); add(label("GAME BOOSTER & PERFORMANCE", 9, Color(0x777B8A)))
         add(Box.createVerticalStrut(28))
         listOf("⌂  Home", "🎮  Game Library", "ϟ  Performance", "◉  Game Turbo", "⚙  Tweaks", "☷  Settings").forEachIndexed { i, t ->
-            val b = JButton(t).apply { alignmentX = Component.LEFT_ALIGNMENT; maximumSize = Dimension(Int.MAX_VALUE, 44); horizontalAlignment = SwingConstants.LEFT; foreground = if(i==0) Color(0xF6C15A) else Color(0xD5D8E2); background = if(i==0) Color(0x171A24) else Color(0x0D0F16); border = BorderFactory.createEmptyBorder(10,12,10,8); focusPainted=false }
+            val b = JButton(t).apply { alignmentX = Component.LEFT_ALIGNMENT; maximumSize = Dimension(Int.MAX_VALUE, 44); horizontalAlignment = SwingConstants.LEFT; foreground = if(i==0) Color(0xF6C15A) else Color(0xD5D8E2); background = if(i==0) Color(0x171A24) else Color(0x0D0F16); border = BorderFactory.createEmptyBorder(10,12,10,8); isFocusPainted=false }
             add(b); add(Box.createVerticalStrut(5))
         }
         add(Box.createVerticalGlue()); add(label("v1.1.0", 9, Color(0x555968)))
@@ -56,7 +56,7 @@ class WindowsDashboard : JFrame("PeakRide — Game Command Center") {
 
     private fun boostPanel(): JPanel = JPanel(BorderLayout(18,18)).apply {
         background = Color(0x0F1119); border = BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color(0x343846)), BorderFactory.createEmptyBorder(22,22,22,22))
-        val core = JButton("ϟ\nBOOST\n" + if(boosted) "ACTIVE" else "Tap to Optimize").apply { font = Font("SansSerif", Font.BOLD, 28); foreground = Color(0xF6C15A); background = Color(0x141722); border = BorderFactory.createLineBorder(Color(0xF6C15A), 2); focusPainted=false; preferredSize=Dimension(300,240); addActionListener { boosted=!boosted; text="ϟ\nBOOST\n" + if(boosted) "ACTIVE" else "Tap to Optimize" } }
+        val core = JButton("ϟ\nBOOST\n" + if(boosted) "ACTIVE" else "Tap to Optimize").apply { font = Font("SansSerif", Font.BOLD, 28); foreground = Color(0xF6C15A); background = Color(0x141722); border = BorderFactory.createLineBorder(Color(0xF6C15A), 2); isFocusPainted=false; preferredSize=Dimension(300,240); addActionListener { boosted=!boosted; text="ϟ\nBOOST\n" + if(boosted) "ACTIVE" else "Tap to Optimize" } }
         add(core, BorderLayout.WEST)
         val stats = JPanel(GridLayout(2,2,10,10)).apply { background = Color(0x0F1119); add(metric("FPS",fps)); add(metric("CPU",cpu)); add(metric("GPU",gpu)); add(metric("TEMP",temp)) }
         add(stats, BorderLayout.CENTER)
@@ -67,14 +67,14 @@ class WindowsDashboard : JFrame("PeakRide — Game Command Center") {
         background = Color(0x0F1119); border = BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color(0x343846)), BorderFactory.createEmptyBorder(14,14,14,14))
         add(label("GAME LIBRARY", 12, Color(0xF6C15A)), BorderLayout.NORTH)
         val games = JPanel(GridLayout(1,4,10,0)).apply { background = Color(0x0F1119) }
-        listOf("Free Fire", "BGMI", "Genshin Impact", "Wuthering Waves").forEach { name -> games.add(JButton("🎮  $name\nLaunch ▶").apply { foreground=Color.WHITE; background=Color(0x171A24); border=BorderFactory.createLineBorder(Color(0x343846)); focusPainted=false }) }
+        listOf("Free Fire", "BGMI", "Genshin Impact", "Wuthering Waves").forEach { name -> games.add(JButton("🎮  $name\nLaunch ▶").apply { foreground=Color.WHITE; background=Color(0x171A24); border=BorderFactory.createLineBorder(Color(0x343846)); isFocusPainted=false }) }
         add(games, BorderLayout.CENTER)
     }
 
     private fun rightPanel(): JPanel = JPanel().apply {
         preferredSize=Dimension(270,0); background=Color(0x0D0F16); layout=BoxLayout(this,BoxLayout.Y_AXIS); border=BorderFactory.createEmptyBorder(18,14,18,14)
         add(label("GAMING MODE", 12, Color(0xF6C15A))); add(Box.createVerticalStrut(10))
-        listOf("Balanced", "Performance", "Extreme", "Custom").forEach { add(JButton(it).apply { maximumSize=Dimension(Int.MAX_VALUE,42); alignmentX=Component.CENTER_ALIGNMENT; foreground=Color.WHITE; background=Color(0x171A24); focusPainted=false; border=BorderFactory.createEmptyBorder(10,10,10,10) }); add(Box.createVerticalStrut(7)) }
+        listOf("Balanced", "Performance", "Extreme", "Custom").forEach { add(JButton(it).apply { maximumSize=Dimension(Int.MAX_VALUE,42); alignmentX=Component.CENTER_ALIGNMENT; foreground=Color.WHITE; background=Color(0x171A24); isFocusPainted=false; border=BorderFactory.createEmptyBorder(10,10,10,10) }); add(Box.createVerticalStrut(7)) }
         add(Box.createVerticalStrut(20)); add(label("PERFORMANCE TWEAKS", 11, Color(0xF6C15A)))
         listOf("CPU Optimization", "RAM Cleanup", "High Refresh Rate", "Touch Response", "Do Not Disturb").forEach { name -> add(JCheckBox(name, true).apply { foreground=Color(0xD5D8E2); background=Color(0x0D0F16); alignmentX=Component.LEFT_ALIGNMENT }) }
         add(Box.createVerticalGlue()); add(label("Thermal protection: ALWAYS ON", 9, Color(0x8BD5A4)))
