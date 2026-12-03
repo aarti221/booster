@@ -56,12 +56,12 @@ object PeakTokens {
         val TextPrimary = Color(0xFFFFFFFF)
         val TextSecondary = Color(0xFF9AA5B1)
         val TextMuted = Color(0xFF5A6470)
-        val AccentPrimary = Color(0xFF7FD4FF) // cyber-cyan accent
-        val AccentGlow = Color(0x227FD4FF)
+        val AccentPrimary = Color(0xFF3D8BFF) // NEXOS electric blue
+        val AccentGlow = Color(0x223D8BFF)
         val EdgeGlow = Color(0x33FFFFFF)
         val GlassBorder = Color(0x2AFFFFFF)
-        val ChartLine = Color(0xFF7FD4FF)
-        val ChartGlow = Color(0x227FD4FF)
+        val ChartLine = Color(0xFF55D9F5)
+        val ChartGlow = Color(0x223D8BFF)
         val Success = Color(0xFF2FD48C)
         val Warning = Color(0xFFFFC857)
         val Danger = Color(0xFFFF4D4F)

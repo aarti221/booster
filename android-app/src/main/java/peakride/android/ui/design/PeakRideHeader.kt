@@ -46,15 +46,15 @@ fun PeakRideHeader(
                     fontSize = PeakTokens.Type.Headline,
                     color = Color.AccentPrimary,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 6.sp
+                    letterSpacing = 5.sp
                 )
             )
             Text(
-                text = "PERFORMANCE CORE",
+                text = "PERFORMANCE WITHOUT GUESSWORK.",
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = PeakTokens.Type.Caption,
                     color = Color.TextSecondary,
-                    letterSpacing = 3.sp
+                    letterSpacing = 1.2.sp
                 )
             )
         }
