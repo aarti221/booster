@@ -168,11 +168,7 @@ class EdgePanel(private val service: Service, private val wm: WindowManager, pri
     private fun restore() {
         val pkg = LiveMetrics.gameState.value?.packageOrExecutable
         if (pkg == null || !ShizukuManager.shellReady) { status("Needs a detected game and Shizuku"); return }
-        io.execute {
-            val a = ShizukuManager.applyPerformanceOperation("gamemode.standard", pkg)
-            val b = ShizukuManager.applyPerformanceOperation("standby.working", pkg)
-            ui.post { status(if (a?.ok == true && b?.ok == true) "Standard mode restored" else "Some restore steps were unavailable") }
-        }
+        io.execute { val r = ShizukuManager.restoreBoost(pkg); ui.post { status(r) } }
     }
 
     private fun openFullApp(floating: Boolean) {

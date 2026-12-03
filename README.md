@@ -1,4 +1,4 @@
-# PeakRide
+# Nexos
 **Ride Your Device at Its Peak.** Core philosophy: *Optimize the workload, not blindly optimize the phone/PC.*
 
 Adaptive gaming performance platform for **Android 6–17** and **Windows**. Shared Kotlin core; real capability detection; safe, reversible, measured optimization. No placebo. Local-first. Proprietary (All Rights Reserved); no mod APKs.

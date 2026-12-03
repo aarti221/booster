@@ -38,6 +38,22 @@ class PeakShellService : IPeakShell.Stub() {
                     require(PACKAGE_NAME.matches(argument)) { "Invalid package name" }
                     return timeStatsFps(argument)
                 }
+                "bg.trim" -> {
+                    require(argument.isEmpty()) { "Unexpected argument" }
+                    return trimBackground()
+                }
+                "refresh.lock" -> {
+                    require(Regex("\\d{2,3}").matches(argument)) { "Invalid refresh rate" }
+                    return refreshLock(argument)
+                }
+                "refresh.reset" -> {
+                    require(argument.isEmpty()) { "Unexpected argument" }
+                    return refreshReset()
+                }
+                "refresh.get" -> {
+                    require(argument.isEmpty()) { "Unexpected argument" }
+                    return encode(0, refreshReadback(), "")
+                }
             }
             val command = when (operation) {
                 "gfxinfo" -> {
@@ -280,12 +296,18 @@ class PeakShellService : IPeakShell.Stub() {
         gpuT?.let { out.append("gpu.temp=$it\n") }
         skinT?.let { out.append("skin.temp=$it\n") }
 
-        // Whole-disk sectors read + written (512 B each). The app turns two samples into bytes/s.
+        // Whole disks only (sda, not sda1) so partitions are not double counted. UFS phones expose
+        // several LUNs (sda..sdf); device-mapper is a fallback because it sits on top of real disks.
         val sectors = runCatching {
-            File("/proc/diskstats").readLines().mapNotNull { line ->
+            val rows = File("/proc/diskstats").readLines().mapNotNull { line ->
                 val p = line.trim().split(Regex("\\s+"))
-                if (p.size > 9 && p[2] in DISKS) (p[5].toLongOrNull() ?: 0L) + (p[9].toLongOrNull() ?: 0L) else null
-            }.sum()
+                if (p.size > 9) p else null
+            }
+            fun total(match: (String) -> Boolean): Long? =
+                rows.filter { match(it[2]) }
+                    .takeIf { it.isNotEmpty() }
+                    ?.sumOf { (it[5].toLongOrNull() ?: 0L) + (it[9].toLongOrNull() ?: 0L) }
+            total { WHOLE_DISK.matches(it) } ?: total { it.startsWith("dm-") }
         }.getOrNull()
         if (sectors != null && sectors > 0L) out.append("disk.sectors=$sectors\n")
 
@@ -354,6 +376,41 @@ class PeakShellService : IPeakShell.Stub() {
         )
     }
 
+    private fun memAvailKb(): Long = runCatching {
+        File("/proc/meminfo").readLines().first { it.startsWith("MemAvailable:") }.filter { it.isDigit() }.toLong()
+    }.getOrDefault(-1L)
+
+    /**
+     * Ends cached background processes with `am kill-all`. It only touches processes Android
+     * already considers safe to kill, so the foreground game and system services stay alive.
+     * Available RAM is read before and after so the UI can report what was actually freed.
+     */
+    private fun trimBackground(): String {
+        val before = memAvailKb()
+        val r = run(arrayOf("am", "kill-all"), EXEC_TIMEOUT_MS)
+        SystemClock.sleep(700)
+        val after = memAvailKb()
+        return encode(r.exit, "bg.before_kb=$before\nbg.after_kb=$after", r.err)
+    }
+
+    private fun refreshReadback(): String {
+        fun get(key: String) = run(arrayOf("settings", "get", "system", key), EXEC_TIMEOUT_MS).out.trim()
+        return "refresh.min=${get("min_refresh_rate")}\nrefresh.peak=${get("peak_refresh_rate")}"
+    }
+
+    /** Sets the system refresh-rate floor and ceiling. Many phones honour these keys; some ignore them. */
+    private fun refreshLock(hz: String): String {
+        val a = run(arrayOf("settings", "put", "system", "min_refresh_rate", hz), EXEC_TIMEOUT_MS)
+        val b = run(arrayOf("settings", "put", "system", "peak_refresh_rate", hz), EXEC_TIMEOUT_MS)
+        return encode(if (a.exit == 0 && b.exit == 0) 0 else 1, refreshReadback(), (a.err + b.err).trim())
+    }
+
+    private fun refreshReset(): String {
+        val a = run(arrayOf("settings", "delete", "system", "min_refresh_rate"), EXEC_TIMEOUT_MS)
+        val b = run(arrayOf("settings", "delete", "system", "peak_refresh_rate"), EXEC_TIMEOUT_MS)
+        return encode(if (a.exit == 0 && b.exit == 0) 0 else 1, refreshReadback(), (a.err + b.err).trim())
+    }
+
     private fun encode(raw: Raw): String = encode(raw.exit, raw.out, raw.err)
 
     private fun encode(exit: Int, out: String, err: String): String =
@@ -364,7 +421,7 @@ class PeakShellService : IPeakShell.Stub() {
         const val EXEC_TIMEOUT_MS = 5000L
         const val TERMINAL_TIMEOUT_MS = 20000L
         const val MAX_OUTPUT = 64 * 1024
-        private val DISKS = setOf("sda", "sdb", "mmcblk0", "nvme0n1")
+        private val WHOLE_DISK = Regex("sd[a-z]+|mmcblk\\d+|nvme\\d+n\\d+|vd[a-z]+")
         private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
     }
 }

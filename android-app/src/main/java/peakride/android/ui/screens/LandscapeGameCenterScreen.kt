@@ -210,12 +210,8 @@ fun LandscapeGameCenterScreen(
                     else {
                         boostBusy = true
                         scope.launch {
-                            val restored = withContext(Dispatchers.IO) {
-                                val gameMode = ShizukuManager.applyPerformanceOperation("gamemode.standard", target.packageOrExecutable)
-                                val standby = ShizukuManager.applyPerformanceOperation("standby.working", target.packageOrExecutable)
-                                gameMode?.ok == true && standby?.ok == true
-                            }
-                            boostState = if (restored) "Standard mode and working-set standby restored" else "One or more restore operations were unavailable or failed"
+                            val restored = withContext(Dispatchers.IO) { ShizukuManager.restoreBoost(target.packageOrExecutable) }
+                            boostState = restored
                             boostBusy = false
                         }
                     }

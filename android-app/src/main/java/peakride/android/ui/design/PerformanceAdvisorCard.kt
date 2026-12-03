@@ -20,7 +20,7 @@ import peakride.android.ui.tokens.PeakTokens
 import peakride.android.ui.tokens.PeakTokens.Color
 
 /**
- * Performance advisor: NEXOS INTELLIGENCE panel with diagnosis, confidence and a derived
+ * Performance advisor: PEAKRIDE INTELLIGENCE panel with diagnosis, confidence and a derived
  * recommendation. Recommendations are derived from the assessed bottleneck only; insufficient
  * telemetry never produces a diagnosis.
  */

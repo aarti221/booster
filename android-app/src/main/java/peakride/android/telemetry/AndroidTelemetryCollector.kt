@@ -115,14 +115,18 @@ object AndroidTelemetryCollector {
     }
 
     /** Real GPU busy percentage from the Shizuku shell service; null if the device blocks it. */
-    private fun readGpuUtil(): Double? = try {
-        val r = peakride.android.shizuku.ShizukuManager.readGpuBusy()
-        if (r?.ok == true) {
-            peakride.android.shizuku.ShizukuManager.gpuSource =
-                Regex("gpu\\.source=(.+)").find(r.stdout)?.groupValues?.get(1)?.trim()
-            Regex("gpu\\.percent=(\\d+)").find(r.stdout)?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.0, 100.0)
-        } else null
-    } catch (_: Exception) { null }
+    private fun readGpuUtil(): Double? {
+        val shell = try {
+            val r = peakride.android.shizuku.ShizukuManager.readGpuBusy()
+            if (r?.ok == true) {
+                peakride.android.shizuku.ShizukuManager.gpuSource =
+                    Regex("gpu\\.source=(.+)").find(r.stdout)?.groupValues?.get(1)?.trim()
+                Regex("gpu\\.percent=(\\d+)").find(r.stdout)?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.0, 100.0)
+            } else null
+        } catch (_: Exception) { null }
+        // No shell service: read the vendor sysfs node directly if this device lets apps see it.
+        return shell ?: DirectSensors.gpuUtilPercent()
+    }
 
     private data class Sensors(
         val cpuFreqMhz: Double? = null,
@@ -138,12 +142,15 @@ object AndroidTelemetryCollector {
     /** Frequencies, per-sensor temperatures and disk throughput read by the Shizuku shell service. */
     private fun readSensors(): Sensors {
         val r = try { peakride.android.shizuku.ShizukuManager.readSensors() } catch (_: Exception) { null }
-        if (r?.ok != true) return Sensors()
-        val m = r.stdout.lineSequence().mapNotNull { line ->
-            val i = line.indexOf('=')
-            if (i > 0) line.substring(0, i) to line.substring(i + 1).trim() else null
-        }.toMap()
-        val sectors = m["disk.sectors"]?.toLongOrNull()
+        val m: Map<String, String> = if (r?.ok == true) {
+            r.stdout.lineSequence().mapNotNull { line ->
+                val i = line.indexOf('=')
+                if (i > 0) line.substring(0, i) to line.substring(i + 1).trim() else null
+            }.toMap()
+        } else emptyMap()
+
+        // Shell values win; anything missing is read directly by the app (works without Shizuku).
+        val sectors = m["disk.sectors"]?.toLongOrNull() ?: DirectSensors.diskSectors()
         val now = android.os.SystemClock.elapsedRealtime()
         var io: Long? = null
         if (sectors != null) {
@@ -153,12 +160,14 @@ object AndroidTelemetryCollector {
             }
             previousDisk = sectors to now
         }
+        val needTemps = m["cpu.temp"] == null || m["gpu.temp"] == null || m["skin.temp"] == null
+        val direct = if (needTemps) DirectSensors.temps() else null
         return Sensors(
-            cpuFreqMhz = m["cpu.freq.max.khz"]?.toDoubleOrNull()?.div(1000.0),
-            gpuFreqMhz = m["gpu.freq.hz"]?.toDoubleOrNull()?.div(1_000_000.0),
-            cpuTempC = m["cpu.temp"]?.toDoubleOrNull(),
-            gpuTempC = m["gpu.temp"]?.toDoubleOrNull(),
-            skinTempC = m["skin.temp"]?.toDoubleOrNull(),
+            cpuFreqMhz = m["cpu.freq.max.khz"]?.toDoubleOrNull()?.div(1000.0) ?: DirectSensors.cpuFreqMhz(),
+            gpuFreqMhz = m["gpu.freq.hz"]?.toDoubleOrNull()?.div(1_000_000.0) ?: DirectSensors.gpuFreqMhz(),
+            cpuTempC = m["cpu.temp"]?.toDoubleOrNull() ?: direct?.cpu,
+            gpuTempC = m["gpu.temp"]?.toDoubleOrNull() ?: direct?.gpu,
+            skinTempC = m["skin.temp"]?.toDoubleOrNull() ?: direct?.skin,
             ioBytesPerSec = io
         )
     }
