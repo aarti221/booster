@@ -430,6 +430,13 @@ fun HomeScreen(
                     primary = false,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                GlassButton(
+                    text = "NEXUS DIAGNOSTICS  ·  DEVICE REPORT",
+                    onClick = { onNavigate(NavDestination.SETTINGS) },
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

@@ -98,7 +98,7 @@ fun SettingsHub(modifier: Modifier = Modifier, onOpenCategory: (String) -> Unit 
         SettingModule("Notifications", "Notifications", "Performance, thermal and session alerts", Icons.Filled.Notifications, "OPEN"),
         SettingModule("Data & Storage", "Data & Storage", "Cache, export, history and reset", Icons.Filled.Storage, "OPEN"),
         SettingModule("Advanced", "Advanced", "Capability matrix, simulation, debug telemetry", Icons.Filled.Build, "OPEN"),
-        SettingModule("Update Center", "NEXUS Update Center", "Stable, Beta and Dev release channels", Icons.Filled.SystemUpdate, "NEW"),
+        SettingModule("Update Center", "Update Center", "Stable, Beta and Developer release channels", Icons.Filled.SystemUpdate, "CHECK"),
         SettingModule("About", "About", "Version, licences, privacy, terms, changelog", Icons.Filled.Info, "OPEN")
     )
 

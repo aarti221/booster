@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.25"
 }
 
+val peakRideUpdateBaseUrl = providers.gradleProperty("PEAKRIDE_UPDATE_BASE_URL")
+    .orElse("https://YOUR-DOMAIN/peakride/updates")
+    .get()
+
 android {
     namespace = "peakride.android"
     compileSdk = 34
@@ -11,10 +15,9 @@ android {
         applicationId = "peakride.peakride"
         minSdk = 23
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.1.5"
-        val updateBaseUrl = providers.gradleProperty("PEAKRIDE_UPDATE_BASE_URL").orElse("").get()
-        buildConfigField("String", "UPDATE_BASE_URL", "\"${updateBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        versionCode = 5
+        versionName = "2.1.0"
+        buildConfigField("String", "UPDATE_BASE_URL", "\"$peakRideUpdateBaseUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

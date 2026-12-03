@@ -6,11 +6,10 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
-import rikka.shizuku.Shizuku
 import peakride.android.shell.IPeakShell
 import peakride.android.shell.PeakShellService
 import peakride.core.entitlement.CapabilityState
-import java.util.concurrent.CopyOnWriteArraySet
+import rikka.shizuku.Shizuku
 
 /** Result of a real shell process executed with Shizuku (shell/root) identity. */
 data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String) {
@@ -19,101 +18,97 @@ data class ShellResult(val exitCode: Int, val stdout: String, val stderr: String
 }
 
 /**
- * Optional Shizuku backend. Permission and user-service readiness are deliberately
- * represented separately: permission alone never means an elevated command can run.
+ * Optional Shizuku backend. Everything here is capability-checked and fails closed:
+ * if Shizuku is missing, denied or dead, every operation reports unavailable.
+ * Shell commands run in Shizuku's user service process, never in the app process.
  */
 object ShizukuManager {
     const val REQUEST_CODE = 1001
 
     private var appContext: Context? = null
-    @Volatile private var shellBinder: IBinder? = null
-    @Volatile private var bindRequested = false
-    private val stateListeners = CopyOnWriteArraySet<() -> Unit>()
+    private var shellBinder: IBinder? = null
+    @Volatile private var shellBinding: Boolean = false
 
     private val shellConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            shellBinding = false
             shellBinder = service?.takeIf { it.isBinderAlive }
-            bindRequested = false
-            notifyStateChanged()
+            synchronized(capabilityMatrix) {
+                capabilityMatrix["shizuku.shell"] = if (shellReady) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE
+                capabilityMatrix["telemetry.gfxinfo"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             shellBinder = null
-            bindRequested = false
-            notifyStateChanged()
+            shellBinding = false
+            synchronized(capabilityMatrix) {
+                capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
+                capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.UNAVAILABLE
+            }
         }
 
         override fun onBindingDied(name: ComponentName?) {
             shellBinder = null
-            bindRequested = false
-            notifyStateChanged()
+            shellBinding = false
+            synchronized(capabilityMatrix) {
+                capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
+                capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.UNAVAILABLE
+            }
         }
 
         override fun onNullBinding(name: ComponentName?) {
             shellBinder = null
-            bindRequested = false
-            notifyStateChanged()
+            shellBinding = false
+            synchronized(capabilityMatrix) {
+                capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
+                capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.UNAVAILABLE
+            }
         }
     }
 
-    /** Permission + Shizuku binder are valid. This does NOT imply the shell is connected. */
-    @Volatile var isAvailable: Boolean = false
+    @Volatile
+    var isAvailable: Boolean = false
         private set
 
     /** UID 0 means Shizuku runs as root; UID 2000 means shell/adb. */
-    @Volatile var isRoot: Boolean = false
+    @Volatile
+    var isRoot: Boolean = false
         private set
 
-    /** Capability matrix only describes operations after a live shell connection. */
+    /** Capability matrix built only after a verified Shizuku connection. */
     val capabilityMatrix = mutableMapOf<String, CapabilityState>()
-
-    fun addStateListener(listener: () -> Unit) { stateListeners.add(listener) }
-    fun removeStateListener(listener: () -> Unit) { stateListeners.remove(listener) }
-
-    private fun notifyStateChanged() {
-        stateListeners.forEach { listener -> runCatching { listener() } }
-    }
 
     fun init(context: Context) {
         appContext = context.applicationContext
     }
 
-    /**
-     * Re-checks permission/binder and ensures a user-service bind is in flight.
-     * Returns permission availability only; callers must check shellReady for commands.
-     */
+    /** Verify binder and permission, then bind the shell user service. */
     @Synchronized
     fun verifyService(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || appContext == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || Shizuku.isPreV11() || appContext == null) {
             reset()
             return false
         }
         return try {
-            val binderAlive = runCatching { Shizuku.getBinder()?.isBinderAlive == true }.getOrDefault(false)
-            val granted = binderAlive && runCatching {
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-            }.getOrDefault(false)
-            val wasAvailable = isAvailable
-            isAvailable = granted
-            isRoot = granted && runCatching { Shizuku.getUid() == 0 }.getOrDefault(false)
+            val granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            val binderAlive = try { Shizuku.getBinder() != null } catch (t: Throwable) { false }
+            isAvailable = granted && binderAlive
+            isRoot = isAvailable && Shizuku.getUid() == 0
 
-            if (granted) {
-                capabilityMatrix["shizuku.permission"] = CapabilityState.SUPPORTED
-                bindShell()
-                capabilityMatrix["shizuku.shell"] = if (shellReady) CapabilityState.SUPPORTED else CapabilityState.LIMITED
+            capabilityMatrix.clear()
+            if (isAvailable) {
+                capabilityMatrix["shizuku"] = CapabilityState.SUPPORTED
+                capabilityMatrix["shizuku.shell"] = if (shellReady) CapabilityState.SUPPORTED else CapabilityState.UNAVAILABLE
+                // Permission is not proof of a connected user-service. Keep diagnostics unavailable
+                // until the Binder callback confirms that the shell service is alive.
                 capabilityMatrix["telemetry.gfxinfo"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
-                capabilityMatrix["gamemode"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
-                capabilityMatrix["appstandby"] = if (shellReady) CapabilityState.LIMITED else CapabilityState.UNAVAILABLE
+                bindShell()
             } else {
-                shellBinder = null
-                bindRequested = false
-                capabilityMatrix.clear()
-                capabilityMatrix["shizuku.permission"] = CapabilityState.UNAVAILABLE
-                capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
+                capabilityMatrix["shizuku"] = CapabilityState.UNAVAILABLE
             }
-            if (wasAvailable != isAvailable) notifyStateChanged()
             isAvailable
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
             reset()
             false
         }
@@ -121,79 +116,72 @@ object ShizukuManager {
 
     fun requestPermission() {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isShizukuBinderAlive()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !Shizuku.isPreV11()) {
                 Shizuku.requestPermission(REQUEST_CODE)
             }
-        } catch (_: Throwable) { /* Shizuku not installed or not running. */ }
+        } catch (t: Throwable) {
+            // Shizuku not installed; remain unavailable.
+        }
     }
 
-    private fun isShizukuBinderAlive(): Boolean =
-        runCatching { Shizuku.getBinder()?.isBinderAlive == true }.getOrDefault(false)
-
-    /** True only when the actual PeakRide user service binder is connected and alive. */
+    /** True only when the shell user service is connected and alive. */
     val shellReady: Boolean
         get() = shellBinder?.isBinderAlive == true
 
+    /** Run a strictly allowlisted diagnostic. Null when the verified service is unavailable. */
     fun readFrameStats(packageName: String): ShellResult? {
-        if (!isValidPackage(packageName) || !isAvailable || !shellReady) return null
-        return execute("gfxinfo", packageName)
-    }
-
-    /** Typed, allowlisted operations only. No arbitrary shell command input is exposed. */
-    fun applyPerformanceOperation(operation: String, packageName: String): ShellResult? {
-        if (!isAvailable || !shellReady || !isValidPackage(packageName)) return null
-        if (operation !in ALLOWED_OPERATIONS) return null
-        return execute(operation, packageName)
-    }
-
-    private fun execute(operation: String, argument: String): ShellResult? {
-        val binder = shellBinder?.takeIf { it.isBinderAlive } ?: return null
+        if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
+        val binder = shellBinder
+        if (!isAvailable || binder == null || !binder.isBinderAlive) return null
         return try {
-            val raw = IPeakShell.Stub.asInterface(binder).diagnostic(operation, argument)
+            val raw = IPeakShell.Stub.asInterface(binder).diagnostic("gfxinfo", packageName)
             val parts = raw.split(PeakShellService.SEP, limit = 3)
-            ShellResult(parts.getOrNull(0)?.toIntOrNull() ?: -1, parts.getOrNull(1) ?: "", parts.getOrNull(2) ?: "")
-        } catch (_: Throwable) {
-            shellBinder = null
-            bindRequested = false
-            notifyStateChanged()
+            ShellResult(
+                parts[0].toIntOrNull() ?: -1,
+                parts.getOrNull(1) ?: "",
+                parts.getOrNull(2) ?: ""
+            )
+        } catch (t: Throwable) {
             null
         }
     }
 
-    @Synchronized
+
+    /** Execute one PeakRide-owned, parameterized performance operation. No arbitrary shell input. */
+    fun applyPerformanceOperation(operation: String, packageName: String): ShellResult? {
+        if (!isAvailable || !shellReady || !Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return null
+        if (operation !in setOf("gamemode.performance", "gamemode.standard", "standby.active", "standby.working", "compile.speed-profile")) return null
+        return try {
+            val binder = shellBinder ?: return null
+            val raw = IPeakShell.Stub.asInterface(binder).diagnostic(operation, packageName)
+            val parts = raw.split(PeakShellService.SEP, limit = 3)
+            ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrNull(1) ?: "", parts.getOrNull(2) ?: "")
+        } catch (_: Throwable) { null }
+    }
+
     private fun bindShell() {
         val ctx = appContext ?: return
-        if (!isAvailable || shellReady || bindRequested) return
+        if (shellReady || shellBinding) return
         try {
+            shellBinding = true
             val args = Shizuku.UserServiceArgs(
                 ComponentName(ctx.packageName, PeakShellService::class.java.name)
-            ).daemon(false).tag("peakride-shell").version(2)
-            bindRequested = true
+            ).daemon(false).tag("peakride-shell").version(1)
             Shizuku.bindUserService(args, shellConnection)
-        } catch (_: Throwable) {
-            bindRequested = false
+        } catch (t: Throwable) {
             shellBinder = null
-            notifyStateChanged()
+            shellBinding = false
         }
     }
 
-    @Synchronized
     private fun reset() {
         isAvailable = false
         isRoot = false
         shellBinder = null
-        bindRequested = false
+        shellBinding = false
         capabilityMatrix.clear()
-        capabilityMatrix["shizuku.permission"] = CapabilityState.UNAVAILABLE
+        capabilityMatrix["shizuku"] = CapabilityState.UNAVAILABLE
         capabilityMatrix["shizuku.shell"] = CapabilityState.UNAVAILABLE
-        notifyStateChanged()
+        capabilityMatrix["telemetry.gfxinfo"] = CapabilityState.UNAVAILABLE
     }
-
-    private fun isValidPackage(value: String): Boolean = PACKAGE_NAME.matches(value)
-
-    private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
-    private val ALLOWED_OPERATIONS = setOf(
-        "gamemode.performance", "gamemode.standard", "standby.active",
-        "standby.working", "compile.speed-profile"
-    )
 }

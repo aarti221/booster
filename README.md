@@ -16,7 +16,3 @@ FREE/PRO/ULTIMATE/OWNER; `EntitlementManager.canUse(FEATURE_ID)`; safety never p
 
 ## Phases
 29 verified increments; see docs. Shared-core engines implemented & tested; platform backends behind capability interfaces; honest UNAVAILABLE fallbacks.
-
-## In-app updates
-
-PeakRide now includes **Settings → NEXUS Update Center** with Stable, Beta and Dev channels. Configure `PEAKRIDE_UPDATE_BASE_URL` in `gradle.properties` and follow [`docs/UPDATE_CHANNELS.md`](docs/UPDATE_CHANNELS.md) to host channel manifests and signed APK releases. Android's package installer always asks the user to confirm installation.

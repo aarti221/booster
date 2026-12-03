@@ -1,0 +1,7 @@
+{
+  "versionCode": 5,
+  "versionName": "2.1.0",
+  "apkUrl": "https://YOUR-HOST/peakride/releases/PeakRide-2.1.0.apk",
+  "sha256": "REPLACE_WITH_64_HEX_SHA256_OF_SIGNED_APK",
+  "changelog": "NEXUS 2.1 functional Game Center, launch flow, Shizuku shell status, and in-app update channel."
+}

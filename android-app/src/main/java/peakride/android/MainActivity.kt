@@ -142,20 +142,6 @@ class MainActivity : ComponentActivity() {
                             value = withContext(Dispatchers.Default) {
                                 runCatching { CapabilityScanner.scan(this@MainActivity) }.getOrNull()
                             }
-                            // Shizuku's user-service binding is asynchronous. Re-scan once
-                            // when its shell transitions to ready so the capability matrix
-                            // does not remain stuck at the pre-bind state for this Activity.
-                            val initialShellState = peakride.android.shizuku.ShizukuManager.shellReady
-                            repeat(20) {
-                                kotlinx.coroutines.delay(500L)
-                                val shellNowReady = peakride.android.shizuku.ShizukuManager.shellReady
-                                if (shellNowReady != initialShellState) {
-                                    value = withContext(Dispatchers.Default) {
-                                        runCatching { CapabilityScanner.scan(this@MainActivity) }.getOrNull()
-                                    }
-                                    return@produceState
-                                }
-                            }
                         }
                         val engine = profile?.let { safeProfile ->
                             remember(safeProfile) {
@@ -201,6 +187,21 @@ class MainActivity : ComponentActivity() {
                                 if (configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                                     LandscapeGameCenterScreen(
                                         onExit = { requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
+                                        onNavigate = { selected ->
+                                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                            selectedTab = selected.ordinal
+                                            selectedSetting = null
+                                        },
+                                        onOpenGyro = {
+                                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                            selectedTab = NavDestination.SETTINGS.ordinal
+                                            selectedSetting = "Gyro Center"
+                                        },
+                                        onOpenProfiles = {
+                                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                            selectedTab = NavDestination.GAMES.ordinal
+                                            selectedSetting = null
+                                        },
                                         modifier = Modifier.fillMaxHeight()
                                     )
                                 } else {
